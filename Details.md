@@ -1,5 +1,10 @@
 # Details of the System
 
+<img width="1600" height="1494" alt="Photo from Rohit Khaire (1)" src="https://github.com/user-attachments/assets/a7e06587-f816-48d3-b53f-96764c30cde0" />
+<img width="1600" height="1372" alt="Photo from Rohit Khaire (2)" src="https://github.com/user-attachments/assets/7b163612-e1c3-4f0e-8057-beda3b4528bc" />
+<img width="3396" height="3260" alt="Photo from Rohit Khaire (3)" src="https://github.com/user-attachments/assets/385d6b72-1881-4beb-a453-c0d861040715" />
+
+
 ## Employee
 
 - Login: Sign in using username & password
@@ -34,3 +39,12 @@
 - Notification: Here the caterer recieves the online orders
 - A system to select the employee who ordered the food (via someone like peon) and send a payment request to him
 
+## Super Admin
+
+- login
+- Virtual Money Distribution:
+   - Can set amount to be disbursed ( Same for everyone, but the employee who attempts for Sodexo coupon don't get food benefits, it is recorded in the employee management part) (Currently the virtual money is ₹1600 for each employee, where ₹1000 is strictly for food and it cannot be used for tea, and ₹600 is for tea, where the employee who has active Sodexo subscription don't get ₹1000 for food benefit in his wallet)
+- CRUD operations:
+  - Employee Management (Keep it restricted to only the information we need for this system, don't take unecessary details)
+  - Vendor Management
+  - Dashboards and Report Generation
