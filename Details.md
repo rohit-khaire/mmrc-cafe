@@ -14,9 +14,10 @@
 - Food Delivery:
   - On-ground (counter collect):
     - The user opens the website and opens the camera to scan the scanner of the Caterer
-    - After scanning the QR a option shows to fill the amount (Enter amount)
+    - After scanning the QR a option shows to select food or tea or both
+    - fill the amount (Enter amount)
     - If balance is available then payment successful and proper balance deduction and update it to the required database so that caterer can also have track of amount of food he selled
-    - The timestamp of this payment can help us know the category of this food (breakfast, lunch, evening tea) which can be later used in analytics part
+    - The payment should be shown as Green for Food and Brown for Tea
   - On Desk/Cabin (online, without counter visit):
     - For Self:
       - Display Menu
