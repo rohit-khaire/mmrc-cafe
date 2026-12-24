@@ -89,3 +89,9 @@ Main things is Auto debit at 7PM with mail in all the cases.
 
 ## Pay
 
+This to know what happens when you Click on Pay.
+Calculate the Food & Tea amount separately, and then check food wallet balance, is that balance enough? If yes then simply deduct from the Wallet1, but if it's not then deduct the available wallet 1 balance and then add the remaining food amount to outstanding balance.
+Check Tea Wallet, does it have enough tea balance? If yes then simply deduct the full tea amount, but if not then just deduct the available tea balance and add remaining tea amount to outstanding balance.
+Process payment and Update both the wallet balances and the update the outstanding balance and then Payment is Successful.
+
+
