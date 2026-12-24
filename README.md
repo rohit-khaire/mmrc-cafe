@@ -1,20 +1,31 @@
 # MMRC Café
 
 This is my project for the Internship of MMRCL (Mumbai Metro Rail Corp). Currently the cafeteria of MMRC works on Physical Fake currency, in which each Employee gets ₹1600 on 1st day of each month, except the employee who has Sodexo, as Sodexo Employee gets ₹600 only.
+
 This ₹1600 is bifercated as ₹1000 for Food (Only for Normal/Non-Sodexo Employee), and ₹600 for Tea (For all the Employees). Hence the Sodexo Employee gets ₹600 only for Tea, and other normal employee gets ₹1600 in each month.
+
 The super admin (HR) can select if a employee is Sodexo Employee or not, while logged in as Super Admin and in the section of Employee Management section. Let's currently consider there is only 1 super admin with username admin and password admin.
+
 We need to replace this Traditional Physical Paper based payments with the digital virtual money payments. Here we will be creating a system named as MMRC Café, where we will maintain virtual money for each employee.
+
 So there are basically 2 wallets, wallet1 for Food and wallet2 for Tea. On 1st day of each month, each normal employee gets ₹1600 and Sodexo employee gets ₹600.
+
 Will will also manage one outstanding balance, this will be used if wallets are completely used, so when wallet1 (Food) and wallet2(Tea) becomes zero, the orders done after it gets added in this outstanding balance section, which is to be paid by the Employee as after the wallets are used, the further Food and Tea are charged by the Employee. 
 
 This system is more focused on the tracking of actual cost to be paid to the caterer, as physical virtual money is difficult to maintain track of it. Using this system, MMRC can pay to the caterer for only the amount of Food and Tea consumed by the Employee.
+
 Super Admin is for HR, and HR will have 2 different logins, One is as of Super Admin and other is as Employee.
+
 The main goal of the system is to track the exact amount of consumption for Food and Tea, so that MMRC can pay only that much of money to the Caterer.
+
 We need to make this system considering mobile and laptop users, so all the things should be properly visible in Laptop and in Mobile Screen.
+
 We need to follow the theme of MMRC, so you can refer to it.
+
 Here in MMRC, there is Breakfast and Lunch and Evening Snacks. Considering Tea is Available whole day.
 
 # Techstack
+
 So we will be using Typescript, React, Node, Express, PostgreSQL
 
 We will have 3 login categories: Employee, Caterer, Super Admin
@@ -61,6 +72,20 @@ Then the Employee get the option to input the amount. The Employee Enters a amou
 Handle these transactions properly using PostgreSQL. Use ACID properties and in worst case the number of users can be maximum 50 transactions at a second which is very rare. 
 Our system can face concurrent requests at a time so be prepared for it.
 Also a should not be able to move on any route by changing URL or without logging.
+
+# Caterer
+
+Caterer should select login as Caterer and should enter the login and password created by the Super Admin. Super Admin should have option to create username and password for the Caterer and then caterer can use to login on the website.
+
+- Notification: All the online orders or the orders from the Cabin are visible and managed here
+- Dashboard: Show the Outstanding Amount to be collected from the Employees (It's caterer's responsibility to collect the outstanding money from the Employees), it should also have mark as collected button to mark as collected when collected
+- History: All the transactions should be visible here. Just like history feature of UPI Applications
+- Change Menu: CRUD operations on the Master Menu, this requires permission from the HR.
+- Select Today's Menu: Here the Caterer can see the whole Master Menu with a checkbox option in front of it, to select the food and all for the Today's Menu, the caterer just need to select the Breakfast, Lunch and Evening Snacks and it gets updated to the all the screens of Employee. So caterer sees the Master Menu and selects the Today's Menu and opens the Cafe for all.
+- My QR: This is the QR Code which will be used for Virtual Money Payments. This QR Code will be scanned by the Employees and the Employee can pay on the counter using Virtual Money and Wallets. The Caterer can take a print of it and stick it on the wall of cafeteria and receive virtual money payments on it easily.
+- Send request to Employee: This is used when the Employee sends a peon for to take the order without ordering it from the website. So at that time, the Peon says the name and Designation or Department of the EMployee and the caterer can find the employee from all the available list of Employees and can select the employee and can create a bill and send it to the Employee and serves the order to the peon. The Employee receives this request on it's Notification section and can choose either accept or decline with reason or modify with reason. Till then this request will be pending. The Employee has the time till 7 PM to select the option or else this request will be auto approved and appropriate balance will be deducted. If employee selects Accept, the virual money gets debited appropriatly. If the Employee declines with the reason, nothing happens and they can solve this case later offline or physically. If the Employee selects modify with reason then the modifcation should get happened and then the new amount is shown and now Employee can accept it.
+
+Main things is Auto debit at 7PM with mail in all the cases.
 
 ## Pay
 
