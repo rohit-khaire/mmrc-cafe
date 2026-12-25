@@ -1,0 +1,11 @@
+flowchart TD
+    SA(["SuperAdmin (HR)"]) --> L[Admin login]
+    L --> EM[Employee management]
+    L --> VM[Vendor management]
+    L --> RP[Reports]
+
+    EM --> EC[CRUD operations]
+    EC --> SX["While creating:<br/>Sodexo checkbox"]
+
+    VM --> VC[CRUD operations]
+    VM --> FR["Food requests created by vendor<br/>(item approval)"]

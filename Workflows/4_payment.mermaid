@@ -1,0 +1,23 @@
+flowchart TD
+    S([Click Pay]) --> CALC[Calculate food and tea amounts separately]
+    CALC --> CF[Check food wallet balance]
+    CALC --> CTEA[Check tea wallet balance]
+
+    CF --> QF{Enough food balance?}
+    QF -- Yes --> F1[Deduct from Wallet 1]
+    QF -- No --> F2[Deduct available Wallet 1 balance]
+    F2 --> F3[Add remaining food amount to outstanding]
+
+    CTEA --> QT{Enough tea balance?}
+    QT -- Yes --> T1[Deduct full tea amount]
+    QT -- No --> T2[Deduct available tea balance]
+    T2 --> T3[Add remaining tea amount to outstanding]
+
+    F1 --> PP[Process payment]
+    F3 --> PP
+    T1 --> PP
+    T3 --> PP
+
+    PP --> UW[Update both wallet balances]
+    UW --> UO[Update outstanding balance]
+    UO --> OK([Order confirmed])

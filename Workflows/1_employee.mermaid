@@ -1,0 +1,23 @@
+flowchart TD
+    E([Employee]) --> L[Login]
+    L --> N["Notifications (approval)"]
+    L --> W["Wallet (home screen, top right)<br/>Wallet 1: Food<br/>Wallet 2: Tea<br/>Outstanding"]
+    L --> H[History]
+    L --> HS["Home screen<br/>(today's food menu)"]
+    L --> SP[Scan and Pay]
+
+    HS --> C["Add to cart<br/>(auto category)"]
+    C --> P[Pay]
+    P --> B{"Wallet 1 and Wallet 2 == 0?"}
+    B -- "No: enough balance" --> R[Request sent to caterer]
+    B -- Yes --> O["Add to outstanding balance<br/>(I agree to pay)"]
+    O --> R
+    R --> D1[Caterer selects Out for delivery]
+    D1 --> D2[Caterer or employee selects Delivered]
+    D2 --> DONE([Order completed])
+
+    SP --> QR[Scan caterer's QR code]
+    QR --> CAT["Select category<br/>(Food, Tea, Both)"]
+    CAT --> AMT[Enter amount]
+    AMT --> P2[Pay]
+    P2 --> REC(["Order complete<br/>(record it)"])

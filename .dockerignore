@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+.git
+.env
+.superpowers
+backups
+e2e
+test-results
+docs
+Workflows
+*.log

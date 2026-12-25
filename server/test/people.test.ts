@@ -1,0 +1,108 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { balances, makeAdmin, testApp, type ApiClient, type TestApp } from './helpers.ts';
+
+let t: TestApp;
+let hr: ApiClient;
+beforeAll(async () => void (t = await testApp()));
+afterAll(() => t.db.close());
+beforeEach(async () => {
+  await t.db.reset();
+  t.clock.set('2027-01-15T06:00:00Z');
+  hr = await t.as(await makeAdmin(t.db.pool));
+});
+
+const peon = { name: 'Ramesh Kale', username: 'ramesh', password: 'ramesh-123' };
+const vendor = { businessName: 'Metro Foods', username: 'metrofoods', password: 'metro-1234' };
+
+describe('employees', () => {
+  test('one without an employee ID or email can be added and gets the full allowance', async () => {
+    const res = await hr.post('/admin/employees', peon);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ name: 'Ramesh Kale', employeeCode: null, email: null, isSodexo: false, isActive: true });
+    expect(await balances(t.db.pool, res.body.id)).toEqual({ food: 100000, tea: 60000, outstanding: 0 });
+  });
+
+  test('two employees can both have no employee ID, but a real ID is unique', async () => {
+    await hr.post('/admin/employees', { ...peon, employeeCode: '' }).expect(200);
+    await hr.post('/admin/employees', { ...peon, username: 'suresh', employeeCode: 'M-1' }).expect(200);
+    const res = await hr.post('/admin/employees', { ...peon, username: 'mahesh', employeeCode: 'm-1' });
+    expect([res.status, Object.keys(res.body.fields)]).toEqual([409, ['employeeCode']]);
+  });
+
+  test('a username that is taken is refused and leaves nothing behind', async () => {
+    await hr.post('/admin/employees', peon).expect(200);
+    const res = await hr.post('/admin/employees', { ...peon, username: 'RAMESH' });
+    expect([res.status, res.body.fields.username]).toEqual([409, 'This username is already taken']);
+    expect((await t.db.pool.query(`SELECT count(*) AS n FROM employees`)).rows[0].n).toBe(1);
+  });
+
+  test('a Sodexo change leaves this month alone and applies from the next 1st', async () => {
+    const { body } = await hr.post('/admin/employees', peon);
+    await hr.patch(`/admin/employees/${body.id}`, { ...body, isSodexo: true }).expect(200);
+    expect((await balances(t.db.pool, body.id)).food).toBe(100000);
+    t.clock.set('2027-02-01T06:00:00Z');
+    await hrAgain();
+    await hr.patch(`/admin/employees/${body.id}`, { ...body, isSodexo: true }).expect(200); // any use refills the account
+    expect(await balances(t.db.pool, body.id)).toEqual({ food: 0, tea: 60000, outstanding: 0 });
+  });
+
+  test('a Sodexo change saved on the 1st, before the refill has run, still applies from the next 1st', async () => {
+    const { body } = await hr.post('/admin/employees', peon);
+    t.clock.set('2027-02-01T06:00:00Z');
+    await hrAgain();
+    await hr.patch(`/admin/employees/${body.id}`, { ...body, isSodexo: true }).expect(200);
+    expect((await balances(t.db.pool, body.id)).food).toBe(100000);
+  });
+
+  test('deleting signs the employee out, keeps the record, and can be undone', async () => {
+    const { body } = await hr.post('/admin/employees', peon);
+    const ramesh = await t.as(body.id);
+    await hr.delete(`/admin/employees/${body.id}`).expect(204);
+    expect((await ramesh.get('/auth/me')).body.user).toBeNull();
+    expect((await hr.get('/admin/employees')).body.total).toBe(0);
+    expect((await hr.get('/admin/employees?status=inactive')).body.rows[0]).toMatchObject({ name: 'Ramesh Kale', isActive: false });
+    await hr.post(`/admin/employees/${body.id}/reactivate`).expect(204);
+    expect((await hr.get('/admin/employees')).body.total).toBe(1);
+    expect((await balances(t.db.pool, body.id)).food).toBe(100000);
+  });
+
+  test('a new password signs the employee out, and other edits do not', async () => {
+    const { body } = await hr.post('/admin/employees', peon);
+    const ramesh = await t.as(body.id);
+    await hr.patch(`/admin/employees/${body.id}`, { ...body, designation: 'Peon' }).expect(200);
+    expect((await ramesh.get('/auth/me')).body.user).not.toBeNull();
+    await hr.patch(`/admin/employees/${body.id}`, { ...body, password: 'another-pass' }).expect(200);
+    expect((await ramesh.get('/auth/me')).body.user).toBeNull();
+  });
+
+  test('search finds by name, department or ID, and treats % as text', async () => {
+    await hr.post('/admin/employees', { ...peon, department: 'Admin', employeeCode: 'M-77' });
+    for (const q of ['rames', 'admin', 'm-77']) expect((await hr.get(`/admin/employees?q=${q}`)).body.total, q).toBe(1);
+    expect((await hr.get('/admin/employees?q=%25')).body.total).toBe(0);
+  });
+
+  test('changes are logged without the password', async () => {
+    await hr.post('/admin/employees', peon);
+    const { rows } = await t.db.pool.query(`SELECT action, details::text AS details FROM audit_log`);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].action).toBe('employee.create');
+    expect(rows[0].details).not.toContain('ramesh-123');
+  });
+});
+
+test('a vendor can be added, edited, deleted and brought back', async () => {
+  const { body } = await hr.post('/admin/caterers', vendor).expect(200);
+  expect(body).toMatchObject({ businessName: 'Metro Foods', isActive: true });
+  const edited = await hr.patch(`/admin/caterers/${body.id}`, { ...body, phone: '022 1234' });
+  expect(edited.body.phone).toBe('022 1234');
+  await hr.delete(`/admin/caterers/${body.id}`).expect(204);
+  expect((await hr.get('/admin/caterers')).body.rows).toEqual([]);
+  await hr.post(`/admin/caterers/${body.id}/reactivate`).expect(204);
+  expect((await hr.get('/admin/caterers')).body.total).toBe(1);
+  // An employee's address can't be used to reach a vendor.
+  expect((await hr.patch(`/admin/employees/${body.id}`, { name: 'X', username: 'xyz' })).status).toBe(404);
+});
+
+async function hrAgain() {
+  hr = await t.as(await makeAdmin(t.db.pool)); // the old session has expired by then
+}

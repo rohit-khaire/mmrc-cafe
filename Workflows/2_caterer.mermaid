@@ -1,0 +1,29 @@
+flowchart TD
+    CT([Caterer]) --> L[Login]
+    L --> QR[My QR]
+    L --> N["Notifications<br/>(online cabin orders)"]
+    L --> DB["Dashboard<br/>(amount to be collected,<br/>mark as collected)"]
+    L --> H[History]
+
+    L --> CM["Change menu (CRUD)"]
+    CM --> HR["Request to HR (SuperAdmin)"]
+
+    L --> AM[Show all menu]
+    AM --> TM["Select today's menu<br/>(with price)"]
+    TM --> OC([Open cafe])
+
+    L --> SR["Send request to employee<br/>(officer sent peon)"]
+    SR --> EL[Show all employees]
+    EL --> SE[Select employee]
+    SE --> SM[Show today's menu]
+    SM --> FT[Select food and tea]
+    FT --> RS[Request sent to employee]
+    RS --> EN[Visible in employee notifications]
+    EN --> A[Accept]
+    EN --> M[Modify with reason]
+    EN --> X[Decline with reason]
+    M --> NA[New amount]
+    NA --> A
+    A --> DV([Debit virtual money])
+
+    AD["Auto debit at 7 PM with mail<br/>(in all cases)"]

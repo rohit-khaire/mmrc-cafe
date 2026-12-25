@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+*.log
+.superpowers/
+backups/
+test-results/
+playwright-report/
+e2e/shots/

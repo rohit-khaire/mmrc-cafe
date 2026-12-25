@@ -1,0 +1,20 @@
+# Development database only. See docker-compose.prod.yml for running the real system.
+name: mmrc-cafe-dev
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: mmrc
+      POSTGRES_PASSWORD: mmrc_dev_only
+      POSTGRES_DB: mmrc_cafe
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mmrc -d mmrc_cafe"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  db:

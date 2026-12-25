@@ -1,0 +1,77 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/urbanist';
+
+@theme {
+  --font-sans: 'Urbanist Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #1a1f36;
+  --color-muted: #566074;
+  --color-line: #dbe3e8;
+  --color-ground: #f3f7f8;
+  --color-wash: #e6f3f5;
+
+  /* MMRC teal. The darker shade is the one that is readable behind white text. */
+  --color-teal: #059db2;
+  --color-teal-deep: #04717f;
+  --color-teal-press: #035a66;
+
+  --color-food: #1c7440;
+  --color-food-wash: #e7f4ec;
+  --color-tea: #7a4b2a;
+  --color-tea-wash: #f6ede6;
+  --color-due: #b3261e;
+  --color-due-wash: #fcebea;
+  --color-wait: #8a5300;
+  --color-wait-wash: #fdf2dd;
+
+  --shadow-card: 0 1px 2px rgb(26 31 54 / 0.05), 0 4px 16px rgb(26 31 54 / 0.04);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-ground font-sans text-[15px] leading-normal text-ink antialiased;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-teal);
+    outline-offset: 2px;
+  }
+  button, a, input, select, textarea {
+    touch-action: manipulation;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  dialog::backdrop {
+    background: rgb(26 31 54 / 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
+@keyframes grow {
+  from { transform: scale(0.6); opacity: 0; }
+}
+.animate-rise { animation: rise 0.25s ease-out; }
+.animate-grow { animation: grow 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
+
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body { background: white; }
+  .no-print { display: none !important; }
+}
