@@ -6,7 +6,7 @@ let cleanup: () => void;
 vi.mock('react', () => ({ useEffect: (effect: () => () => void) => { cleanup = effect(); } }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => client }));
 
-test('counter events refresh orders, a closed stream restarts, polling and focus stop on logout', () => {
+test('counter events refresh counter payments, a closed stream restarts, polling and focus stop on logout', () => {
   vi.useFakeTimers();
   const streams: Stream[] = [];
   class Stream {
@@ -25,7 +25,8 @@ test('counter events refresh orders, a closed stream restarts, polling and focus
   try {
     useLive();
     streams[0]!.onmessage({data:'["counter"]'});
-    expect(client.invalidateQueries).toHaveBeenCalledWith({queryKey:['orders']});
+    expect(client.invalidateQueries).toHaveBeenCalledWith({queryKey:['counter']});
+    expect(client.invalidateQueries).not.toHaveBeenCalledWith({queryKey:['orders']});
     streams[0]!.onerror();
     vi.advanceTimersByTime(5000);
     expect(streams).toHaveLength(2);

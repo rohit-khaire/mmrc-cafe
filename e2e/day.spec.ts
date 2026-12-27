@@ -63,7 +63,7 @@ test('an employee orders to the cabin and both sides follow the delivery', async
   await asha.getByRole('button', { name: 'I have received it' }).click();
   await expect(caterer.getByText('No orders waiting')).toBeVisible();
   await caterer.getByText('Finished', { exact: true }).click();
-  await expect(caterer.getByText('Delivered', { exact: true })).toBeVisible();
+  await expect(caterer.getByText('Online · Delivered', { exact: true })).toBeVisible();
   await cafe.look(caterer, 'caterer-finished');
 });
 

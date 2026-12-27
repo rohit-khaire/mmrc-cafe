@@ -167,7 +167,7 @@ export const orderRoutes: Route[] = [
       const { view } = readQuery(ctx, z.object({ view: z.enum(['active', 'done']).default('active') }));
       return view === 'active'
         ? listOrders(ctx.deps.pool, `WHERE o.caterer_id = $1 AND o.status IN ('placed', 'out_for_delivery') ORDER BY o.id`, [ctx.user.id])
-        : listOrders(ctx.deps.pool, `WHERE o.caterer_id = $1 AND o.status IN ('delivered', 'cancelled', 'completed') ORDER BY o.id DESC LIMIT 50`, [ctx.user.id]);
+        : listOrders(ctx.deps.pool, `WHERE o.caterer_id = $1 AND o.source = 'cabin' AND o.status IN ('delivered', 'cancelled') ORDER BY o.id DESC LIMIT 50`, [ctx.user.id]);
     },
   },
   {

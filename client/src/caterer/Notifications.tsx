@@ -119,7 +119,7 @@ function DoneOrders() {
   return (
     <Loaded query={done}>
       {(data) => (data.length === 0
-        ? <Empty icon={ClipboardCheck} title="No finished orders yet" />
+        ? <Empty icon={ClipboardCheck} title="No finished online orders yet" />
         : (
           <Card className="divide-y divide-line">
             {data.map((order) => (
@@ -132,7 +132,7 @@ function DoneOrders() {
                 <div className="shrink-0 text-right">
                   <p className="font-bold">{formatINR(order.foodPaise + order.teaPaise)}</p>
                   <Badge tone={order.status === 'cancelled' ? 'due' : 'food'}>
-                    {order.source === 'counter' ? 'Counter · Completed' : order.status === 'delivered' ? 'Online · Delivered' : 'Online · Cancelled'}
+                    {order.status === 'delivered' ? 'Online · Delivered' : 'Online · Cancelled'}
                   </Badge>
                 </div>
               </div>

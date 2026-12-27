@@ -112,6 +112,8 @@ describe('delivery', () => {
     const second = await order();
     await caterer.post(`/caterer/orders/${second}/dispatch`).expect(204);
     await caterer.post(`/caterer/orders/${second}/delivered`).expect(204);
+    await scan(6000, 1000);
+    expect((await caterer.get('/caterer/counter')).body).toHaveLength(1);
     expect((await caterer.get('/caterer/orders?view=done')).body).toHaveLength(2);
   });
 
@@ -150,7 +152,7 @@ describe('Scan & Pay', () => {
     const res = await scan(6000, 1000);
     expect(res.body).toMatchObject({ foodPaise: 6000, teaPaise: 1000, employee: { name: 'Asha Patil', department: 'Finance' } });
     expect(await balances(t.db.pool, ashaId)).toEqual({ food: 94000, tea: 59000, outstanding: 0 });
-    expect((await caterer.get('/caterer/orders?view=done')).body).toMatchObject([{ source: 'counter', status: 'completed', foodPaise: 6000 }]);
+    expect((await caterer.get('/caterer/orders?view=done')).body).toEqual([]);
     expect((await caterer.get('/caterer/counter')).body).toMatchObject([{ source: 'counter', foodPaise: 6000, teaPaise: 1000 }]);
   });
 
