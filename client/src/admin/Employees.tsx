@@ -5,13 +5,14 @@ import { api } from '../api.ts';
 import { Button, Checkbox, Field } from '../ui/controls.tsx';
 import { Dialog, useAction } from '../ui/dialog.tsx';
 import { Badge, Notice } from '../ui/display.tsx';
+import { EmployeeImport } from './EmployeeImport.tsx';
 import { PeopleList } from './PeopleList.tsx';
 
 const PATH = '/admin/employees';
 
 export const Employees = () => (
   <PeopleList<EmployeeRow>
-    title="Employees" one="employee" path={PATH} icon={Users} searchHint="Name, employee ID, designation or department" nameOf={(row) => row.name}
+    extra={<EmployeeImport />} title="Employees" one="employee" path={PATH} icon={Users} searchHint="Name, employee ID, designation or department" nameOf={(row) => row.name}
     deleteNote="They can no longer log in or receive money. Their past transactions stay in the reports, and anything they owe the caterer stays on the caterer's list. You can bring them back later."
     details={(row) => (
       <>

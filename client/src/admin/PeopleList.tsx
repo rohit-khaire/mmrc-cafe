@@ -12,9 +12,9 @@ import { useDebounced } from '../ui/useDebounced.ts';
 const PAGE_SIZE = 50;
 
 /** The list, search, delete and bring-back that employees and vendors share. */
-export function PeopleList<T extends { id: number; isActive: boolean }>({ title, one, path, icon, searchHint, nameOf, details, deleteNote, form }: {
+export function PeopleList<T extends { id: number; isActive: boolean }>({ title, one, path, icon, searchHint, nameOf, details, deleteNote, extra, form }: {
   title: string; one: string; path: string; icon: LucideIcon; searchHint: string;
-  nameOf(row: T): string; details(row: T): ReactNode; deleteNote: string;
+  nameOf(row: T): string; details(row: T): ReactNode; deleteNote: string; extra?: ReactNode;
   form(row: T | null, close: (saved: boolean) => void): ReactNode;
 }) {
   const client = useQueryClient();
@@ -38,6 +38,7 @@ export function PeopleList<T extends { id: number; isActive: boolean }>({ title,
         <Button onClick={() => setEditing('new')}><Plus className="size-5" aria-hidden /> Add {one}</Button>
       </PageTitle>
       <div className="mb-5 flex flex-wrap items-end gap-3">
+        {extra}
         <Field label={`Find ${one === 'employee' ? 'an employee' : 'a vendor'}`} type="search" placeholder={searchHint} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="min-w-60 flex-1" />
         <Choice label="Show" value={status} onChange={(id) => { setStatus(id); setPage(1); }} options={[{ id: 'active', label: 'Active' }, { id: 'inactive', label: 'Deleted' }]} className="w-full sm:w-56" />
       </div>
