@@ -8,7 +8,7 @@ const AFFECTS: Record<Topic, string[]> = {
   menu: ['menu', 'today'],
   orders: ['orders', 'history'],
   requests: ['requests', 'history'],
-  counter: ['counter', 'history', 'orders'],
+  counter: ['counter', 'history'],
   outstanding: ['outstanding', 'history'],
   menuRequests: ['menuRequests', 'masterMenu'],
 };

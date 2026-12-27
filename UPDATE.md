@@ -22,10 +22,10 @@ Correct failed rows and retry only those. If interrupted, check the employee lis
 
 Active screens refresh on events, reconnection, focus and return to the tab.
 Visible online screens also check active live queries every ten seconds.
-Finished shows the latest 50 delivered, cancelled or completed orders for the caterer.
+Finished shows the latest 50 delivered or cancelled online cabin orders for the caterer.
 Counter retains its separate daily view.
 
 Before release, open HR and caterer in different sessions. Submit and approve a food request.
 Confirm both views update without refresh. In a separate test employee session, make a cabin order,
-dispatch and deliver it, then make a counter payment. Check both entries under Finished.
+dispatch and deliver it, then make a counter payment. Check the delivery in Finished and the counter payment only in Counter and History.
 Repeat while temporarily disconnecting one session and confirm it catches up on reconnect.
