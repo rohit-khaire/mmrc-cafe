@@ -31,4 +31,3 @@ flowchart TD
 
     RP --> CHECK["Daily balance check compares stored balances with permanent ledger"]
     CHECK -->|Mismatch| WARNING["Show red warning; investigate before paying caterer"]
-    WARNING --> NOEDIT["Do not edit or delete ledger entries or manually correct balances"]
