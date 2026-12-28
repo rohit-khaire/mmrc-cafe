@@ -34,7 +34,7 @@ flowchart TD
     L --> SEND["Send request to employee"]
     SEND --> FIND["Find active employee by name, designation or department"]
     FIND --> ITEMS["Choose today's available menu items and quantities"]
-    ITEMS --> REQUEST["Send request; due at 7 PM today, or 7 PM next day if sent after 7 PM"]
+    ITEMS --> REQUEST["Send request; due at 7 PM today"]
     REQUEST --> NOTIFY["Employee sees request in Notifications"]
     NOTIFY --> RESPONSE{"Employee responds before deadline?"}
     RESPONSE -- Accept --> DEBIT["Employee accepts; debit after any required outstanding consent"]
