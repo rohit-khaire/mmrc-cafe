@@ -1,23 +1,57 @@
 flowchart TD
-    E([Employee]) --> L[Login]
-    L --> N["Notifications (approval)"]
-    L --> W["Wallet (home screen, top right)<br/>Wallet 1: Food<br/>Wallet 2: Tea<br/>Outstanding"]
-    L --> H[History]
-    L --> HS["Home screen<br/>(today's food menu)"]
-    L --> SP[Scan and Pay]
+    E([Employee]) --> L["Choose Employee role, sign in with username, password and one-use captcha"]
+    L -->|First use or password change required| PW[Change password]
+    PW --> HOME
+    L -->|Valid session| HOME["Home: open cafés and today's available menu"]
+    HOME --> W["Wallet: Food, Tea and total outstanding"]
+    W --> MONTH{"New month in India time?"}
+    MONTH -- Yes --> LAPSE["Unused wallet balances lapse"]
+    LAPSE --> ALLOW["Active employee receives monthly allowance<br/>Normal: Food ₹1000 + Tea ₹600<br/>Sodexo: Tea ₹600"]
+    ALLOW --> W
+    MONTH -- No --> W
+    W -->|Outstanding| NOTE["Outstanding stays until collected; it does not lapse"]
 
-    HS --> C["Add to cart<br/>(auto category)"]
-    C --> P[Pay]
-    P --> B{"Wallet 1 and Wallet 2 == 0?"}
-    B -- "No: enough balance" --> R[Request sent to caterer]
-    B -- Yes --> O["Add to outstanding balance<br/>(I agree to pay)"]
-    O --> R
-    R --> D1[Caterer selects Out for delivery]
-    D1 --> D2[Caterer or employee selects Delivered]
-    D2 --> DONE([Order completed])
+    HOME --> CART["Choose one café and add available menu items"]
+    CART --> DELIVER["Review Food/Tea totals and delivery location"]
+    DELIVER --> SPLIT["Calculate Food and Tea separately:<br/>use each wallet up to its balance;<br/>put each remainder in that café's outstanding"]
+    SPLIT --> AGREE{"Outstanding amount to add?"}
+    AGREE -- No --> CONFIRM["Confirm / accept payment"]
+    AGREE -- Yes --> CONSENT["Show wallet/outstanding split<br/>Employee agrees to the displayed outstanding amount"]
+    CONSENT -->|Agreed| CONFIRM
+    CONSENT -->|Not agreed| STOP[No charge; return to cart]
+    CONFIRM --> LOCK["Server locks employee account and rechecks the applicable order/request and split"]
+    LOCK --> CHANGED{"Outstanding increased beyond agreed amount?"}
+    CHANGED -- Yes --> REVISE["Nothing charged; show new split for review"]
+    REVISE --> AGREE
+    CHANGED -- No --> CHARGE["Record payment, wallet balances and permanent ledger together"]
+    CHARGE --> PAYKIND{"Payment source"}
+    PAYKIND -- Cabin --> PLACED[Cabin order: Placed]
+    PLACED --> OUT["Caterer marks Out for delivery"]
+    OUT --> DELIVERED["Caterer or employee marks Delivered"]
+    DELIVERED --> DONE([Order complete])
+    PLACED --> CANCEL["Caterer may cancel an undelivered cabin order with a reason"]
+    OUT --> CANCEL
+    CANCEL --> REFUND["Refund each part to its original wallet or outstanding"]
 
-    SP --> QR[Scan caterer's QR code]
-    QR --> CAT["Select category<br/>(Food, Tea, Both)"]
-    CAT --> AMT[Enter amount]
-    AMT --> P2[Pay]
-    P2 --> REC(["Order complete<br/>(record it)"])
+    HOME --> SCAN["Scan & Pay"]
+    SCAN --> QR["Scan café QR code; sign in and return to pay page if needed"]
+    QR --> CATEGORY["Choose Food, Tea or Both; enter exact amount(s)"]
+    CATEGORY --> SPLIT
+    PAYKIND -- Counter --> COUNTER["Counter payment recorded live for caterer"]
+    COUNTER --> RECEIPT["Show payment receipt and transaction details"]
+    RECEIPT --> FINAL["Counter payment is final and cannot be cancelled or refunded"]
+    PAYKIND -- Request --> SETTLED["Peon request accepted; show receipt"]
+
+    HOME --> NOTIFY["Notifications: peon requests and debit notices"]
+    NOTIFY --> REQUEST["Review request, items and amount"]
+    REQUEST --> ANSWER{"Respond before 7 PM deadline?"}
+    ANSWER -- Accept --> REQSPLIT["Show Food/Tea wallet and outstanding split"]
+    REQSPLIT -->|Outstanding consent required| CONSENT
+    REQSPLIT -->|No outstanding| CONFIRM["Confirm / accept payment"]
+    ANSWER -- Modify --> MODIFY["Change quantities or remove items; give a reason"]
+    MODIFY --> REQUEST
+    ANSWER -- Decline --> DECLINE["Give a reason; no debit"]
+    ANSWER -- No response by deadline --> AUTO["At 7 PM, pending request is debited automatically<br/>using its current (possibly modified) amount"]
+    AUTO --> MAIL["Email notice if employee has an email address"]
+
+    HOME --> HISTORY["History: orders, counter payments, refunds and debits"]

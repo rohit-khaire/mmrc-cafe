@@ -1,11 +1,34 @@
 flowchart TD
-    SA(["SuperAdmin (HR)"]) --> L[Admin login]
-    L --> EM[Employee management]
-    L --> VM[Vendor management]
-    L --> RP[Reports]
+    SA(["Super Admin (HR)"]) --> L["Choose Super Admin role and sign in"]
+    L --> EM["Employee management"]
+    EM --> ADD["Add employee and details"]
+    ADD --> CREDIT["Credit monthly allowance on creation<br/>Normal: Food ₹1000 + Tea ₹600<br/>Sodexo: Tea ₹600"]
+    EM --> EDIT["View or edit employee"]
+    EDIT --> SODEXO["Sodexo changes take effect next month"]
+    EM --> DEACT["Delete deactivates account; transaction history remains"]
 
-    EM --> EC[CRUD operations]
-    EC --> SX["While creating:<br/>Sodexo checkbox"]
+    L --> VM["Vendor (caterer) management"]
+    VM --> VCRUD["Add, view, edit or deactivate vendor"]
 
-    VM --> VC[CRUD operations]
-    VM --> FR["Food requests created by vendor<br/>(item approval)"]
+    L --> FOOD["Food requests from caterers"]
+    FOOD --> REVIEW["Review proposed item add, edit or removal"]
+    REVIEW --> DECISION{"HR decision"}
+    DECISION -- Approve --> APPROVED["Apply change to master menu"]
+    DECISION -- Reject --> REJECT["Enter reason; notify caterer"]
+
+    L --> RP["Reports"]
+    RP --> FILTER["Filter by date/month and caterer"]
+    FILTER --> PAYABLE["Caterer payable: Food + Tea wallet spending - wallet refunds<br/>Outstanding excluded"]
+    FILTER --> USAGE["Employee usage: credited, Food/Tea used, lapsed, outstanding added"]
+    FILTER --> SUMMARY["Monthly summary: credited = consumed + lapsed + wallet balances"]
+    FILTER --> OUTSTANDING["Outstanding: added, collected and currently owed"]
+    FILTER --> TRANSACTIONS["Transaction ledger with employee/category/type filters"]
+    PAYABLE --> EXPORT["Export to Excel or print"]
+    USAGE --> EXPORT
+    SUMMARY --> EXPORT
+    OUTSTANDING --> EXPORT
+    TRANSACTIONS --> EXPORT
+
+    RP --> CHECK["Daily balance check compares stored balances with permanent ledger"]
+    CHECK -->|Mismatch| WARNING["Show red warning; investigate before paying caterer"]
+    WARNING --> NOEDIT["Do not edit or delete ledger entries or manually correct balances"]

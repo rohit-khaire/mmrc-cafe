@@ -1,23 +1,56 @@
 flowchart TD
-    S([Click Pay]) --> CALC[Calculate food and tea amounts separately]
-    CALC --> CF[Check food wallet balance]
-    CALC --> CTEA[Check tea wallet balance]
+    START([Cabin checkout, Scan & Pay, or accepted peon request]) --> KIND{"Payment source"}
+    KIND -- Cabin order --> MENU["Café is open; selected items are available<br/>Use the day's saved prices"]
+    KIND -- Scan & Pay --> AMOUNT["Active café QR identifies caterer<br/>Enter Food, Tea or Both amount(s)"]
+    KIND -- Peon request --> REQUEST["Use the request's saved items and prices"]
+    MENU --> CALC
+    AMOUNT --> CALC
+    REQUEST --> CALC["Calculate Food and Tea independently"]
+    CALC --> F["Food wallet portion = min(Food balance, Food amount)<br/>Remainder goes to this caterer's outstanding"]
+    CALC --> T["Tea wallet portion = min(Tea balance, Tea amount)<br/>Remainder goes to this caterer's outstanding"]
+    F --> SPLIT["Display wallet and outstanding split"]
+    T --> SPLIT
+    SPLIT --> OUTSTANDING{"Any amount going to outstanding?"}
+    OUTSTANDING -- Yes --> AGREE["Employee must agree to the displayed outstanding amount"]
+    OUTSTANDING -- No --> AUTHORIZE["Employee confirms payment<br/>(request: accepts request)"]
+    AGREE -->|Agrees| AUTHORIZE
+    AGREE -->|Does not agree| STOP[No charge]
+    AUTHORIZE --> LOCK["Start database transaction and lock employee account first"]
+    LOCK --> KEY{"Cabin/counter one-time key already charged?"}
+    KEY -- Yes --> SAVED["Return original result; do not charge twice"]
+    KEY -- No or request acceptance --> VALIDATE["Validate applicable order/request and recalculate split"]
+    VALIDATE --> GROW{"New outstanding amount exceeds employee's agreement?"}
+    GROW -- Yes --> RETRY["Roll back with no charge; show updated split for review"]
+    RETRY --> SPLIT
+    GROW -- No --> COMMIT["Atomically update wallet/outstanding balances<br/>and append transaction and ledger entries"]
+    COMMIT --> RESULT{"Payment source"}
+    RESULT -- Cabin --> ORDER["Create cabin order: Placed"]
+    RESULT -- Scan & Pay --> RECEIPT["Create counter payment; show receipt to employee<br/>and live update to caterer"]
+    RESULT -- Peon request --> SETTLED["Mark request accepted and show receipt"]
+    RECEIPT --> FINAL["Counter payment is final; no cancellation or refund"]
+    ORDER --> DISPATCH["Caterer marks Out for delivery"]
+    ORDER --> CANCEL{"Caterer cancels before delivery?"}
+    DISPATCH --> CANCEL
+    CANCEL -- No --> DELIVER["Caterer or employee marks Delivered"]
+    CANCEL -- Yes --> REFUND["Record refund with reason; return each portion to its source"]
+    REFUND --> OLD{"Wallet portion was paid in an earlier month?"}
+    OLD -- Yes --> LAPSE["Refund comes off payable but wallet credit lapses"]
+    OLD -- No --> RESTORE["Return wallet portion to current wallet"]
+    REFUND --> COLLECTED{"Was the outstanding part already collected?"}
+    COLLECTED -- Yes --> CREDIT["Record the refund as an outstanding credit"]
+    COLLECTED -- No --> OWEDREFUND["Reduce the employee's outstanding balance"]
 
-    CF --> QF{Enough food balance?}
-    QF -- Yes --> F1[Deduct from Wallet 1]
-    QF -- No --> F2[Deduct available Wallet 1 balance]
-    F2 --> F3[Add remaining food amount to outstanding]
+    SENT["Caterer sends peon request"] --> DEADLINE{"Still pending at its 7 PM due time?"}
+    DEADLINE -- No --> COMPLETE([Accepted, declined or withdrawn; no auto-debit])
+    DEADLINE -- Yes --> AUTO["Scheduled job uses the current (possibly modified) request amount"]
+    AUTO --> AUTOLOCK["Lock employee account and recalculate wallet/outstanding split"]
+    AUTOLOCK --> AUTOCOMMIT["Debit without consent; atomically update balances and append ledger"]
+    AUTOCOMMIT --> MAIL["Queue email notice when employee has an email address"]
 
-    CTEA --> QT{Enough tea balance?}
-    QT -- Yes --> T1[Deduct full tea amount]
-    QT -- No --> T2[Deduct available tea balance]
-    T2 --> T3[Add remaining tea amount to outstanding]
+    COLLECT["Caterer records cash collected in person"] --> CURRENT["Check against current outstanding for that employee and café"]
+    CURRENT -->|Amount is within current amount owed| COLLECTION["Record collection in transaction ledger"]
+    CURRENT -->|Exceeds amount owed| REJECT["Reject; nothing recorded"]
 
-    F1 --> PP[Process payment]
-    F3 --> PP
-    T1 --> PP
-    T3 --> PP
-
-    PP --> UW[Update both wallet balances]
-    UW --> UO[Update outstanding balance]
-    UO --> OK([Order confirmed])
+    FIRST["1st of month, India time (or catch-up on start)"] --> LAPSEALL["Lapse unused wallet balances"]
+    LAPSEALL --> ALLOWANCE["Credit active employees' new allowance once"]
+    OUTSTANDING -->|Separate from wallets| OWED["Outstanding does not lapse"]

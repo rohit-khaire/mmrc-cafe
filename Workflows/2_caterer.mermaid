@@ -1,29 +1,47 @@
 flowchart TD
-    CT([Caterer]) --> L[Login]
-    L --> QR[My QR]
-    L --> N["Notifications<br/>(online cabin orders)"]
-    L --> DB["Dashboard<br/>(amount to be collected,<br/>mark as collected)"]
-    L --> H[History]
+    CT([Caterer]) --> L["Choose Caterer role and sign in"]
+    L --> QR["My QR: view or print café QR"]
+    L --> MENU["Master menu"]
+    MENU --> CHANGE["Add, edit or remove an item"]
+    CHANGE --> HR["Submit change to HR for approval"]
+    HR -->|Approved| MASTER["Approved change appears on master menu"]
+    HR -->|Rejected with reason| MENU
 
-    L --> CM["Change menu (CRUD)"]
-    CM --> HR["Request to HR (SuperAdmin)"]
+    L --> TODAY["Today's menu"]
+    MASTER --> TODAY
+    TODAY --> SELECT["Select approved items and meal sections"]
+    SELECT --> OPEN{"At least one item selected?"}
+    OPEN -- Yes --> CAFE["Open café; today's item names and prices are fixed"]
+    OPEN -- No --> CLOSED["Cannot open an empty menu"]
+    CAFE --> UNAVAILABLE["Untick an item that runs out or close café"]
 
-    L --> AM[Show all menu]
-    AM --> TM["Select today's menu<br/>(with price)"]
-    TM --> OC([Open cafe])
+    L --> ORDERS["Live notifications: cabin orders and counter payments"]
+    ORDERS --> ORDER{"New cabin order?"}
+    ORDER -- Yes --> PLACED[Placed]
+    PLACED --> DISPATCH["Mark Out for delivery"]
+    DISPATCH --> DELIVER["Mark Delivered"]
+    DELIVER --> DONE([Order complete])
+    PLACED --> CANCEL["Cancel only before delivery; enter reason"]
+    DISPATCH --> CANCEL
+    CANCEL --> REFUND["Refund wallet/outstanding portions to their source"]
+    ORDER -- No, counter payment --> COUNTER["View live payment receipt; counter payments are final"]
+    ORDERS --> HISTORY["History of orders and transactions"]
 
-    L --> SR["Send request to employee<br/>(officer sent peon)"]
-    SR --> EL[Show all employees]
-    EL --> SE[Select employee]
-    SE --> SM[Show today's menu]
-    SM --> FT[Select food and tea]
-    FT --> RS[Request sent to employee]
-    RS --> EN[Visible in employee notifications]
-    EN --> A[Accept]
-    EN --> M[Modify with reason]
-    EN --> X[Decline with reason]
-    M --> NA[New amount]
-    NA --> A
-    A --> DV([Debit virtual money])
+    L --> DASH["Dashboard: outstanding by employee for this café"]
+    DASH --> COLLECT["Mark as collected; confirm full or partial amount"]
+    COLLECT --> CHECK["Record no more than the current amount owed"]
 
-    AD["Auto debit at 7 PM with mail<br/>(in all cases)"]
+    L --> SEND["Send request to employee"]
+    SEND --> FIND["Find active employee by name, designation or department"]
+    FIND --> ITEMS["Choose today's available menu items and quantities"]
+    ITEMS --> REQUEST["Send request; due at 7 PM today, or 7 PM next day if sent after 7 PM"]
+    REQUEST --> NOTIFY["Employee sees request in Notifications"]
+    NOTIFY --> RESPONSE{"Employee responds before deadline?"}
+    RESPONSE -- Accept --> DEBIT["Employee accepts; debit after any required outstanding consent"]
+    RESPONSE -- Modify --> MOD["Employee changes quantities and gives reason"]
+    MOD --> REQUEST
+    RESPONSE -- Decline --> DECLINED["Employee gives reason; no debit"]
+    RESPONSE -- Pending at deadline --> AUTO["At 7 PM, debit pending request at current amount"]
+    AUTO --> MAIL["Queue email notice when employee has an email address"]
+    NOTIFY --> WITHDRAW["Caterer may withdraw a still-pending request"]
+    WITHDRAW --> NOAUTO["Withdrawn request is not auto-debited"]
