@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { HandCoins } from 'lucide-react';
+import { HandCoins, Mail } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { formatINR, parseRupees, type OutstandingRow } from '@mmrc/shared';
 import { api, post } from '../api.ts';
@@ -10,6 +10,8 @@ import { useToast } from '../ui/toast.tsx';
 import { newKey } from '../ui/uuid.ts';
 
 export function Dashboard() {
+  const toast = useToast();
+  const { busy, error, run } = useAction();
   const outstanding = useQuery({ queryKey: ['outstanding'], queryFn: () => api<OutstandingRow[]>('/caterer/outstanding') });
   const [search, setSearch] = useState('');
   const [collecting, setCollecting] = useState<OutstandingRow | null>(null);
@@ -28,8 +30,20 @@ export function Dashboard() {
                   <p className="font-semibold text-muted">To be collected</p>
                   <p className="text-4xl font-extrabold tracking-tight">{formatINR(owing.reduce((sum, row) => sum + row.balancePaise, 0))}</p>
                 </div>
-                <p className="text-muted">from <b className="text-ink">{owing.length}</b> {owing.length === 1 ? 'employee' : 'employees'}</p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="text-muted">from <b className="text-ink">{owing.length}</b> {owing.length === 1 ? 'employee' : 'employees'}</p>
+                  {owing.length > 0 && (
+                    <Button kind="plain" busy={busy} onClick={async () => {
+                      let queued = 0;
+                      const ok = await run(async () => { queued = (await post<{ queued: number }>('/caterer/outstanding/reminders')).queued; });
+                      if (ok) toast(queued === 0 ? 'No employees with an email address currently owe money.' : `Balance reminders queued for ${queued} ${queued === 1 ? 'employee' : 'employees'}.`);
+                    }}>
+                      <Mail className="size-4" aria-hidden /> Send balance reminders
+                    </Button>
+                  )}
+                </div>
               </Card>
+              {error && <Notice tone="due">{error.message}</Notice>}
               {owing.length === 0
                 ? <Empty icon={HandCoins} title="Nothing to collect">When a wallet runs out, what the employee owes you is listed here.</Empty>
                 : (

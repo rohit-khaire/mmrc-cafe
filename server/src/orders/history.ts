@@ -1,7 +1,9 @@
 import { z } from 'zod';
-import { collectBody, type HistoryRow, type OutstandingRow } from '@mmrc/shared';
+import { collectBody, formatINR, istDate, type HistoryRow, type OutstandingRow } from '@mmrc/shared';
 import { withTx, type Db } from '../db.ts';
+import { AppError } from '../errors.ts';
 import { readBody, readId, readQuery, type Route } from '../http.ts';
+import { sendDueEmails } from '../jobs/mailer.ts';
 import { collectOutstanding, lockAccount } from '../money/accounts.ts';
 import { likePattern } from '../people/common.ts';
 
@@ -58,6 +60,41 @@ export const historyRoutes: Route[] = [
            FROM outstanding_balances o JOIN employees e ON e.user_id = o.employee_id JOIN users u ON u.id = o.employee_id
           WHERE o.caterer_id = $1 AND o.balance_paise <> 0 ORDER BY o.balance_paise DESC, lower(e.name)`, [user.id]);
       return rows;
+    },
+  },
+  {
+    method: 'post', path: '/caterer/outstanding/reminders', access: 'caterer',
+    async run({ deps, user, now }) {
+      const count = await withTx(deps.pool, async (tx) => {
+        const { rows } = await tx.query<{ name: string; email: string; balance_paise: number; caterer: string }>(
+          `SELECT e.name, e.email, o.balance_paise, c.business_name AS caterer
+             FROM outstanding_balances o
+             JOIN employees e ON e.user_id = o.employee_id
+             JOIN caterers c ON c.user_id = o.caterer_id
+            WHERE o.caterer_id = $1 AND o.balance_paise > 0 AND e.email IS NOT NULL
+            ORDER BY lower(e.name), e.user_id`, [user.id]);
+        if (rows.length > 0 && !deps.mailer) {
+          throw new AppError(503, 'MAIL_UNAVAILABLE', 'Email is not configured. Set up SMTP before sending reminders.');
+        }
+        for (const row of rows) {
+          const amount = formatINR(row.balance_paise);
+          const body = [
+            `Dear ${row.name},`,
+            '',
+            `Your outstanding balance with ${row.caterer} is ${amount} as of ${istDate(now)}.`,
+            'Please contact the caterer to arrange payment.',
+            '',
+            'MMRC Café',
+          ].join('\n');
+          await tx.query(
+            `INSERT INTO email_outbox (to_email, subject, body, next_attempt_at, created_at) VALUES ($1, $2, $3, $4, $4)`,
+            [row.email, `MMRC Café: outstanding balance of ${amount}`, body, now],
+          );
+        }
+        return rows.length;
+      });
+      if (count > 0) await sendDueEmails(deps);
+      return { queued: count };
     },
   },
   {

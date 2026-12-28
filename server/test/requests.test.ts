@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { runBalanceCheck } from '../src/money/balanceCheck.ts';
+import { queuePendingRequestReminders } from '../src/jobs/mailer.ts';
 import { settleDueRequests } from '../src/orders/paymentRequests.ts';
 import { balances, makeCaterer, makeEmployee, openCafe, testApp, type ApiClient, type TestApp } from './helpers.ts';
 
@@ -202,4 +203,44 @@ describe('at 7 PM', () => {
     expect((await balances(t.db.pool, ashaId)).food).toBe(95000);
     expect(await emails()).toEqual([]);
   });
+});
+
+describe('5 PM reminder', () => {
+  test('queues one reminder during the two hours before a pending request is debited', async () => {
+    await send();
+    t.clock.set('2027-01-15T11:29:00Z'); // 4:59 PM in India
+    await queuePendingRequestReminders(t.deps);
+    expect((await t.db.pool.query(`SELECT 1 FROM email_outbox`)).rowCount).toBe(0);
+
+    t.clock.set('2027-01-15T11:30:00Z'); // 5 PM in India
+    await Promise.all([queuePendingRequestReminders(t.deps), queuePendingRequestReminders(t.deps)]);
+    const { rows } = await t.db.pool.query(`SELECT to_email, subject, body FROM email_outbox`);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].to_email).toBe('asha@example.com');
+    expect(rows[0].body).toContain('still pending');
+    expect(rows[0].body).toContain('₹60');
+    expect((await t.db.pool.query(`SELECT reminder_queued_at FROM payment_requests`)).rows[0].reminder_queued_at).not.toBeNull();
+  });
+
+  test('does not remind an employee who has already answered', async () => {
+    const id = await send();
+    await accept(id);
+    t.clock.set('2027-01-15T11:30:00Z');
+    await queuePendingRequestReminders(t.deps);
+    expect((await t.db.pool.query(`SELECT 1 FROM email_outbox`)).rowCount).toBe(0);
+  });
+});
+
+test('caterer can send current positive balances by email on demand', async () => {
+  await t.db.pool.query(
+    `UPDATE employee_accounts SET food_paise = 0, tea_paise = 0, credited_month = '2027-01-01' WHERE employee_id = $1`, [ashaId]);
+  const id = await send();
+  await accept(id, 6000, 6000);
+
+  const response = await caterer.post('/caterer/outstanding/reminders').expect(200);
+  expect(response.body).toEqual({ queued: 1 });
+  expect(t.sent).toHaveLength(1);
+  expect(t.sent[0]).toMatchObject({ to: 'asha@example.com' });
+  expect(t.sent[0]!.text).toContain('₹60');
+  expect(t.sent[0]!.subject).toContain('outstanding balance');
 });

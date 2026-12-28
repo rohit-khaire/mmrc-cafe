@@ -51,11 +51,22 @@ Run only one copy of the app. A second one would not send live updates to people
 
 - [ ] Log in as `admin` and change the password. The site reminds you until you do.
 - [ ] `PUBLIC_URL` is the final https address. **It is printed inside the QR code**, so changing it later means printing again.
-- [ ] `SMTP_URL` is set. Without it, employees don't get the email about 7 PM auto-debits, though the debit still happens.
+- [ ] `SMTP_URL` is set. Without it, employees don't get email reminders or the email about 7 PM auto-debits, though the debit still happens.
 - [ ] `BACKUP_FOLDER` is on another disk or a network folder, and a backup has been restored once as a trial (see below).
 - [ ] Employees are added with their email and the Sodexo tick box checked with care. A change to Sodexo takes effect from next month.
 - [ ] The caterer has printed the QR code from **My QR**.
 - [ ] Only the reverse proxy can reach port 4000, and nobody can reach the database from outside.
+
+### Sending actual email with Gmail
+
+The app uses Gmail's SMTP server. Before starting it for real:
+
+1. Sign in to your Gmail account, enable **2-Step Verification**, then create an **App Password** in your Google Account's Security settings. If Google Workspace policies disable App Passwords, ask the administrator to allow an SMTP relay instead.
+2. Copy `.env.example` to `.env`. Replace `your-account` and `APP_PASSWORD` in `SMTP_URL` with your Gmail username and App Password (remove any spaces Google displays). Set `MAIL_FROM` to the same Gmail address. If your password has URL-reserved characters, percent-encode them.
+3. Keep `.env` private and out of version control; never use your regular Gmail password. Restart the app after editing: `docker compose -f docker-compose.prod.yml up -d --build`.
+4. Check `docker compose -f docker-compose.prod.yml logs app` for SMTP configuration errors. Test by sending an outstanding-balance reminder from the caterer Dashboard; employee emails must also be filled in.
+
+The app checks pending requests every minute and queues a reminder at 5 PM India time for requests still awaiting an employee's response. The caterer's Dashboard button sends a balance reminder only when pressed. Emails are retried automatically if Gmail is temporarily unavailable.
 
 ### Updating
 

@@ -4,7 +4,7 @@ import type { Deps } from '../deps.ts';
 import { lockAccount } from '../money/accounts.ts';
 import { runBalanceCheck } from '../money/balanceCheck.ts';
 import { settleDueRequests } from '../orders/paymentRequests.ts';
-import { sendDueEmails } from './mailer.ts';
+import { queuePendingRequestReminders, sendDueEmails } from './mailer.ts';
 
 /** Lapses and refills every account that is behind. Accounts used since midnight are already up to date. */
 export async function refillDueAccounts(deps: Deps): Promise<void> {
@@ -34,7 +34,7 @@ async function clearExpired(deps: Deps): Promise<void> {
 
 /** Everything that depends on the time. Each part catches up by itself after downtime. */
 export async function tick(deps: Deps): Promise<void> {
-  for (const job of [settleDueRequests, refillDueAccounts, checkBalancesDaily, sendDueEmails, clearExpired]) {
+  for (const job of [queuePendingRequestReminders, settleDueRequests, refillDueAccounts, checkBalancesDaily, sendDueEmails, clearExpired]) {
     await job(deps).catch((error) => console.error(`${job.name} failed:`, error));
   }
 }
