@@ -70,9 +70,9 @@ export async function queuePendingRequestReminders(deps: Deps): Promise<void> {
     try {
       await withTx(deps.pool, async (tx) => {
         const { rows: requests } = await tx.query<{
-          id: number; due_at: Date; created_at: Date; name: string; email: string; caterer: string;
+          id: number; due_at: Date; created_at: Date; peon_name: string | null; name: string; email: string; caterer: string;
         }>(
-          `SELECT r.id, r.due_at, r.created_at, e.name, e.email, c.business_name AS caterer
+          `SELECT r.id, r.due_at, r.created_at, r.peon_name, e.name, e.email, c.business_name AS caterer
              FROM payment_requests r
              JOIN employees e ON e.user_id = r.employee_id
              JOIN caterers c ON c.user_id = r.caterer_id
@@ -85,10 +85,11 @@ export async function queuePendingRequestReminders(deps: Deps): Promise<void> {
           `SELECT name, quantity, unit_price_paise FROM payment_request_items WHERE request_id = $1 AND quantity > 0 ORDER BY id`, [id]);
         const total = items.reduce((sum, item) => sum + item.quantity * item.unit_price_paise, 0);
         const dueDate = indiaDate.format(request.due_at);
+        const collectedBy = request.peon_name ? ` (ordered/collected by ${request.peon_name})` : '';
         const body = [
           `Dear ${request.name},`,
           '',
-          `${request.caterer} sent you a food request on ${indiaDate.format(request.created_at)}.`,
+          `${request.caterer} sent you a food request on ${indiaDate.format(request.created_at)}${collectedBy}.`,
           'It is still pending. Please accept, decline, or modify it before 7:00 PM.',
           `If you take no action, ${formatINR(total)} will be debited automatically at 7:00 PM on ${dueDate}.`,
           '',

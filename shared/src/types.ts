@@ -1,4 +1,4 @@
-import type { Category, Meal, Role } from './constants.ts';
+import type { Amounts, Category, Meal, Role } from './constants.ts';
 import type { Split } from './money.ts';
 
 export type OrderStatus = 'placed' | 'out_for_delivery' | 'delivered' | 'completed' | 'cancelled';
@@ -99,6 +99,18 @@ export interface EmployeeMenu {
   items: TodayItem[];
 }
 
+export interface AllowanceSettings {
+  /** First day of the active month ('YYYY-MM-01'). */
+  currentMonth: string;
+  /** Allowance in effect for the current month. */
+  current: Amounts;
+  /** First day of next month ('YYYY-MM-01'). */
+  nextMonth: string;
+  /** Allowance scheduled for next month onwards, or null if unchanged. */
+  scheduled: Amounts | null;
+  updatedAt: string | null;
+}
+
 export interface Wallet {
   foodPaise: number;
   teaPaise: number;
@@ -138,6 +150,7 @@ export interface OrderView {
   placedAt: string;
   dispatchedAt: string | null;
   deliveredAt: string | null;
+  deliveredByRole: 'employee' | 'caterer' | null;
   cancelledAt: string | null;
 }
 
@@ -171,6 +184,7 @@ export interface RequestView {
   status: RequestStatus;
   employee: PersonSummary;
   catererName: string;
+  peonName: string | null;
   items: RequestLine[];
   foodPaise: number;
   teaPaise: number;

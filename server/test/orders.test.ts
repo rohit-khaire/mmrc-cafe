@@ -109,12 +109,16 @@ describe('delivery', () => {
     expect((await asha.get('/employee/orders')).body[0].status).toBe('out_for_delivery');
     await asha.post(`/employee/orders/${id}/delivered`).expect(204);
     expect((await caterer.get('/caterer/orders')).body).toEqual([]);
+    expect((await asha.get('/employee/orders')).body[0]).toMatchObject({ id, status: 'delivered', deliveredByRole: 'employee' });
     const second = await order();
     await caterer.post(`/caterer/orders/${second}/dispatch`).expect(204);
     await caterer.post(`/caterer/orders/${second}/delivered`).expect(204);
     await scan(6000, 1000);
     expect((await caterer.get('/caterer/counter')).body).toHaveLength(1);
-    expect((await caterer.get('/caterer/orders?view=done')).body).toHaveLength(2);
+    const done = (await caterer.get('/caterer/orders?view=done')).body;
+    expect(done).toHaveLength(2);
+    expect(done[0]).toMatchObject({ id: second, status: 'delivered', deliveredByRole: 'caterer' });
+    expect(done[1]).toMatchObject({ id, status: 'delivered', deliveredByRole: 'employee' });
   });
 
   test('cancelling needs a reason and refunds exactly', async () => {

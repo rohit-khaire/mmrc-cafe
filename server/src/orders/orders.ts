@@ -13,6 +13,7 @@ const ORDERS = `
   SELECT o.id, o.source, o.status, o.food_paise AS "foodPaise", o.tea_paise AS "teaPaise",
          o.deliver_to AS "deliverTo", o.cancel_reason AS "cancelReason", o.placed_at AS "placedAt",
          o.dispatched_at AS "dispatchedAt", o.delivered_at AS "deliveredAt", o.cancelled_at AS "cancelledAt",
+         du.role AS "deliveredByRole",
          c.business_name AS "catererName",
          json_build_object('id', e.user_id, 'name', e.name, 'designation', e.designation, 'department', e.department) AS employee,
          (SELECT coalesce(json_agg(json_build_object('name', i.name, 'category', i.category,
@@ -22,7 +23,8 @@ const ORDERS = `
            WHERE t.order_id = o.id AND t.type <> 'refund' AND l.account = 'outstanding') AS "outstandingPaise"
     FROM orders o
     JOIN employees e ON e.user_id = o.employee_id
-    JOIN caterers c ON c.user_id = o.caterer_id`;
+    JOIN caterers c ON c.user_id = o.caterer_id
+    LEFT JOIN users du ON du.id = o.delivered_by_id`;
 
 const listOrders = async (db: Db, rest: string, params: unknown[]) => (await db.query<OrderView>(`${ORDERS} ${rest}`, params)).rows;
 
@@ -68,8 +70,9 @@ async function whyNot(db: Db, id: number, owner: 'caterer_id' | 'employee_id', u
 async function moveOn(ctx: Ctx, owner: 'caterer_id' | 'employee_id', from: OrderStatus, to: OrderStatus, timeColumn: string) {
   const { deps, user, now } = ctx;
   const id = readId(ctx);
+  const deliveredBy = to === 'delivered' ? ', delivered_by_id = $2' : '';
   const { rows } = await deps.pool.query<{ caterer_id: number; employee_id: number }>(
-    `UPDATE orders SET status = $4, ${timeColumn} = $5 WHERE id = $1 AND ${owner} = $2 AND status = $3 RETURNING caterer_id, employee_id`,
+    `UPDATE orders SET status = $4, ${timeColumn} = $5${deliveredBy} WHERE id = $1 AND ${owner} = $2 AND status = $3 RETURNING caterer_id, employee_id`,
     [id, user.id, from, to, now]);
   if (!rows[0]) throw await whyNot(deps.pool, id, owner, user.id);
   deps.events.publish({ userIds: [rows[0].caterer_id, rows[0].employee_id] }, ['orders']);

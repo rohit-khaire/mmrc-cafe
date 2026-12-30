@@ -1,8 +1,9 @@
-import { employeeCreateBody, employeeUpdateBody, istMonth, type EmployeeRow, type Page } from '@mmrc/shared';
+import { employeeCreateBody, employeeUpdateBody, formatINR, istMonth, type EmployeeRow, type Page } from '@mmrc/shared';
 import { withTx, type Db } from '../db.ts';
-import { notFound } from '../errors.ts';
+import { AppError, notFound } from '../errors.ts';
 import { readBody, readId, readQuery, type Route } from '../http.ts';
 import { lockAccount } from '../money/accounts.ts';
+import { getAllowanceForMonth } from '../money/allowance.ts';
 import { audit, explainDuplicates, insertUser, likePattern, listQuery, PAGE_SIZE, setActive, updateUser } from './common.ts';
 
 const SELECT = `
@@ -35,13 +36,40 @@ export const employeeRoutes: Route[] = [
     run(ctx) {
       const body = readBody(ctx, employeeCreateBody);
       return explainDuplicates(withTx(ctx.deps.pool, async (tx) => {
+        if (body.initialAllowance) {
+          const monthly = await getAllowanceForMonth(tx, istMonth(ctx.now));
+          const maxFood = body.isSodexo ? 0 : monthly.food;
+          const fields: Record<string, string> = {};
+          if (body.initialAllowance.foodPaise > maxFood) {
+            fields['initialAllowance.foodPaise'] = body.isSodexo
+              ? 'Sodexo employees receive Tea allowance only (Food must be ₹0)'
+              : `Cannot exceed normal monthly Food allowance (${formatINR(maxFood)})`;
+          }
+          if (body.initialAllowance.teaPaise > monthly.tea) {
+            fields['initialAllowance.teaPaise'] = `Cannot exceed normal monthly Tea allowance (${formatINR(monthly.tea)})`;
+          }
+          if (Object.keys(fields).length > 0) {
+            throw new AppError(400, 'INVALID', Object.values(fields)[0]!, { fields });
+          }
+        }
         const id = await insertUser(tx, 'employee', body.username, body.password, ctx.now);
         await tx.query(
           `INSERT INTO employees (user_id, name, employee_code, designation, department, email, is_sodexo) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
           [id, body.name, body.employeeCode, body.designation, body.department, body.email, body.isSodexo],
         );
         await tx.query(`INSERT INTO employee_accounts (employee_id, wallet_month) VALUES ($1, $2)`, [id, istMonth(ctx.now)]);
-        await lockAccount(tx, id, ctx.now); // credits this month's allowance in full
+        await lockAccount(
+          tx,
+          id,
+          ctx.now,
+          body.initialAllowance
+            ? {
+                amounts: { food: body.initialAllowance.foodPaise, tea: body.initialAllowance.teaPaise },
+                actorId: ctx.user.id,
+                note: 'New joinee allowance (this month only)',
+              }
+            : undefined,
+        ); // credits this month's allowance (custom for new joinee, otherwise full)
         const { password: _, ...details } = body;
         await audit(tx, ctx.user.id, 'employee.create', id, details, ctx.now);
         return readEmployee(tx, id);

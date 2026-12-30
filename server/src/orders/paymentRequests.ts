@@ -12,7 +12,7 @@ import { likePattern } from '../people/common.ts';
 import { addUp, createPaidOrder, priceLines, readReceipt, type PricedLine } from './payments.ts';
 
 const REQUESTS = `
-  SELECT r.id, r.status, r.modify_reason AS "modifyReason", r.decline_reason AS "declineReason",
+  SELECT r.id, r.status, r.peon_name AS "peonName", r.modify_reason AS "modifyReason", r.decline_reason AS "declineReason",
          r.due_at AS "dueAt", r.created_at AS "createdAt", r.resolved_at AS "resolvedAt",
          json_build_object('id', e.user_id, 'name', e.name, 'designation', e.designation, 'department', e.department) AS employee,
          c.business_name AS "catererName", i.*
@@ -51,6 +51,7 @@ interface OpenRequest {
   id: number;
   caterer_id: number;
   employee_id: number;
+  peon_name: string | null;
   status: RequestStatus;
   due_at: Date;
   created_at: Date;
@@ -92,7 +93,7 @@ async function settleOne(deps: Deps, id: number, employeeId: number): Promise<vo
   const settled = await withTx(deps.pool, async (tx) => {
     const account = await lockAccount(tx, employeeId, now);
     const { rows } = await tx.query<OpenRequest>(
-      `SELECT id, caterer_id, employee_id, status, due_at, created_at FROM payment_requests WHERE id = $1 FOR UPDATE`, [id]);
+      `SELECT id, caterer_id, employee_id, peon_name, status, due_at, created_at FROM payment_requests WHERE id = $1 FOR UPDATE`, [id]);
     const request = rows[0]!;
     if (request.status !== 'pending') return null; // answered while we waited for the lock
     const lines = await currentLines(tx, id);
@@ -109,10 +110,11 @@ async function settleOne(deps: Deps, id: number, employeeId: number): Promise<vo
     if (email) {
       const total = formatINR(lines.reduce((sum, line) => sum + line.unitPricePaise * line.quantity, 0));
       const day = dayText.format(request.created_at);
+      const collectedBy = request.peon_name ? ` (ordered/collected by ${request.peon_name})` : '';
       const body = [
         `Dear ${name},`,
         '',
-        `${caterer} sent you a request on ${day} at ${timeText.format(request.created_at)}. It was not answered by 7:00 PM, so it has been debited automatically.`,
+        `${caterer} sent you a request on ${day} at ${timeText.format(request.created_at)}${collectedBy}. It was not answered by 7:00 PM, so it has been debited automatically.`,
         '',
         ...lines.map((line) => `  ${line.name} × ${line.quantity}: ${formatINR(line.unitPricePaise * line.quantity)}`),
         `  Total: ${total}`,
@@ -193,8 +195,8 @@ export const paymentRequestRoutes: Route[] = [
         if (!person.rowCount) throw notFound('Employee');
         const lines = await priceLines(tx, user.id, body.items, now);
         const { rows } = await tx.query<{ id: number }>(
-          `INSERT INTO payment_requests (caterer_id, employee_id, due_at, client_key, created_at) VALUES ($1, $2, $3, $4, $5)
-           ON CONFLICT (caterer_id, client_key) DO NOTHING RETURNING id`, [user.id, body.employeeId, autoDebitDeadline(now), body.clientKey, now]);
+          `INSERT INTO payment_requests (caterer_id, employee_id, peon_name, due_at, client_key, created_at) VALUES ($1, $2, $3, $4, $5, $6)
+           ON CONFLICT (caterer_id, client_key) DO NOTHING RETURNING id`, [user.id, body.employeeId, body.peonName, autoDebitDeadline(now), body.clientKey, now]);
         if (!rows[0]) return (await alreadySent())!; // a double tap arrived first
         for (const line of lines) {
           await tx.query(

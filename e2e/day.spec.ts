@@ -201,6 +201,7 @@ test('a request to an employee can be changed, accepted, declined and withdrawn'
     await caterer.getByLabel('Who is this for?').fill('asha');
     await caterer.getByRole('button', { name: /Asha Patil/ }).click();
     for (let i = 0; i < teas; i += 1) await caterer.getByRole('button', { name: 'One more Masala Tea' }).click();
+    await caterer.getByLabel('Peon name (who collected)').fill('Ramesh');
     if (teas === 3) await cafe.look(caterer, 'caterer-send-request');
     await caterer.getByRole('button', { name: `Send request for ₹${teas * 10}` }).click();
     await expect(caterer.getByText('Request sent to Asha Patil')).toBeVisible();

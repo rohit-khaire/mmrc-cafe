@@ -68,7 +68,7 @@ const department = z
     return match;
   });
 
-export const employeeCreateBody = z.object({
+const employeeBaseBody = z.object({
   name: required('Name', 120),
   employeeCode: optional('Employee ID', 40),
   designation: text('Designation', 80),
@@ -78,7 +78,26 @@ export const employeeCreateBody = z.object({
   username,
   password,
 });
-export const employeeUpdateBody = employeeCreateBody.extend({ password: password.optional() });
+export const allowanceUpdateBody = z.object({
+  foodPaise: amount,
+  teaPaise: amount,
+});
+
+export const employeeCreateBody = employeeBaseBody
+  .extend({
+    initialAllowance: z.object({ foodPaise: amount, teaPaise: amount }).optional(),
+  })
+  .superRefine((body, ctx) => {
+    if (!body.initialAllowance) return;
+    if (body.isSodexo && body.initialAllowance.foodPaise > 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['initialAllowance', 'foodPaise'],
+        message: 'Sodexo employees receive Tea allowance only (Food must be ₹0)',
+      });
+    }
+  });
+export const employeeUpdateBody = employeeBaseBody.extend({ password: password.optional() });
 
 export const catererCreateBody = z.object({
   businessName: required('Business name', 120),
@@ -120,6 +139,7 @@ export const counterPayBody = z
 
 export const requestCreateBody = z.object({
   employeeId: id,
+  peonName: required('Peon name', 120),
   items: orderLines,
   clientKey,
 });

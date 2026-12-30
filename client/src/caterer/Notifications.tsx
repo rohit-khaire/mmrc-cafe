@@ -127,7 +127,11 @@ function DoneOrders() {
                 <div className="min-w-0">
                   <p className="font-semibold">{order.employee.name} <span className="font-normal text-muted">· order {order.id}</span></p>
                   <p className="text-sm">{order.items.map((item) => `${item.name} × ${item.quantity}`).join(', ')}</p>
-                  <p className="text-sm text-muted">{showWhen(order.deliveredAt ?? order.cancelledAt ?? order.placedAt)}{order.cancelReason && ` · ${order.cancelReason}`}</p>
+                  <p className="text-sm text-muted">
+                    {showWhen(order.deliveredAt ?? order.cancelledAt ?? order.placedAt)}
+                    {order.deliveredByRole && ` · Marked delivered by ${order.deliveredByRole === 'employee' ? 'Employee' : 'Caterer'}`}
+                    {order.cancelReason && ` · ${order.cancelReason}`}
+                  </p>
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="font-bold">{formatINR(order.foodPaise + order.teaPaise)}</p>
