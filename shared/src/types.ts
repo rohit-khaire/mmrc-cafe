@@ -184,6 +184,7 @@ export interface RequestView {
   status: RequestStatus;
   employee: PersonSummary;
   catererName: string;
+  peonName: string | null;
   items: RequestLine[];
   foodPaise: number;
   teaPaise: number;

@@ -41,7 +41,10 @@ export function Notifications() {
                         <div>
                           <Badge tone={result.tone}>{result.text}</Badge>
                           <p className="mt-1.5">{request.items.filter((item) => item.quantity > 0).map((item) => `${item.name} × ${item.quantity}`).join(', ')}</p>
-                          <p className="text-sm text-muted">{request.catererName} · {showWhen(request.createdAt)}</p>
+                          <p className="text-sm text-muted">
+                            {request.catererName} · {showWhen(request.createdAt)}
+                            {request.peonName && ` · Collected by ${request.peonName}`}
+                          </p>
                           {request.declineReason && <p className="text-sm text-muted">Your reason: {request.declineReason}</p>}
                         </div>
                         <p className={`text-lg font-bold ${request.status === 'declined' || request.status === 'withdrawn' ? 'text-muted line-through' : ''}`}>{formatINR(request.foodPaise + request.teaPaise)}</p>
@@ -81,6 +84,7 @@ function OpenRequest({ request }: { request: RequestView }) {
         <div>
           <p className="text-lg font-bold">{request.catererName} asks for {formatINR(total)}</p>
           <p className="text-sm text-muted">{showWhen(request.createdAt)}</p>
+          {request.peonName && <p className="mt-1 text-sm">Ordered/collected by: <b>{request.peonName}</b></p>}
         </div>
         <AmountBlocks food={amounts.food} tea={amounts.tea} />
       </div>

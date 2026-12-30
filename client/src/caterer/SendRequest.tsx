@@ -62,6 +62,7 @@ function Bill({ person, onDone }: { person: PersonSummary; onDone(): void }) {
   const toast = useToast();
   const { busy, error, run } = useAction();
   const [key] = useState(newKey); // one bill, one key: a double tap sends one request
+  const [peonName, setPeonName] = useState('');
   const [quantities, setQuantities] = useState<Record<number, number>>({});
   const deadline = istDate(autoDebitDeadline(new Date())) === istDate(new Date()) ? 'today' : 'tomorrow';
   return (
@@ -77,7 +78,7 @@ function Bill({ person, onDone }: { person: PersonSummary; onDone(): void }) {
           const sum = (category: 'food' | 'tea') => chosen.filter((item) => item.category === category).reduce((n, item) => n + item.pricePaise * quantities[item.id]!, 0);
           const send = async () => {
             const items = chosen.map((item) => ({ menuItemId: item.id, quantity: quantities[item.id] }));
-            const ok = await run(() => post('/caterer/requests', { employeeId: person.id, items, clientKey: key }));
+            const ok = await run(() => post('/caterer/requests', { employeeId: person.id, peonName: peonName.trim(), items, clientKey: key }));
             void client.invalidateQueries({ queryKey: ['requests'] });
             if (!ok) return;
             toast(`Request sent to ${person.name}. You can serve the order.`);
@@ -105,9 +106,18 @@ function Bill({ person, onDone }: { person: PersonSummary; onDone(): void }) {
                 );
               })}
               {chosen.length > 0 && <AmountBlocks food={sum('food')} tea={sum('tea')} />}
-              {error && <Notice tone="due">{error.message}</Notice>}
-              <Button wide className="min-h-12 text-base" busy={busy} disabled={chosen.length === 0} onClick={send}>
-                <Send className="size-5" aria-hidden /> {chosen.length > 0 ? `Send request for ${formatINR(sum('food') + sum('tea'))}` : 'Add items to send a request'}
+              <Field
+                label="Peon name (who collected)"
+                placeholder="For example: Ramesh"
+                maxLength={120}
+                value={peonName}
+                onChange={(e) => setPeonName(e.target.value)}
+                error={error?.fields.peonName}
+                required
+              />
+              {error && Object.keys(error.fields).length === 0 && <Notice tone="due">{error.message}</Notice>}
+              <Button wide className="min-h-12 text-base" busy={busy} disabled={chosen.length === 0 || !peonName.trim()} onClick={send}>
+                <Send className="size-5" aria-hidden /> {chosen.length === 0 ? 'Add items to send a request' : !peonName.trim() ? 'Enter peon name to send request' : `Send request for ${formatINR(sum('food') + sum('tea'))}`}
               </Button>
               <p className="text-center text-sm text-muted">If {person.name} doesn't answer, it is debited automatically at 7 PM {deadline}.</p>
             </div>
@@ -146,6 +156,7 @@ function SentRequests() {
                       <span key={item.id}>{i > 0 && ', '}{item.name} × {item.quantity !== item.originalQuantity ? <><s className="text-muted">{item.originalQuantity}</s> <b>{item.quantity}</b></> : item.quantity}</span>
                     ))}
                   </p>
+                  {request.peonName && <p className="text-sm text-muted">Collected by: <b className="text-ink">{request.peonName}</b></p>}
                   <p className="text-sm text-muted">
                     {request.originalTotalPaise !== request.foodPaise + request.teaPaise && <s>{formatINR(request.originalTotalPaise)}</s>} <b className="text-ink">{formatINR(request.foodPaise + request.teaPaise)}</b> · {showWhen(request.createdAt)}
                   </p>

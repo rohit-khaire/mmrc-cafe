@@ -139,6 +139,7 @@ export const counterPayBody = z
 
 export const requestCreateBody = z.object({
   employeeId: id,
+  peonName: required('Peon name', 120),
   items: orderLines,
   clientKey,
 });
