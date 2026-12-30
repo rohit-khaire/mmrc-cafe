@@ -39,7 +39,7 @@ test('HR adds employees and a vendor', async ({ cafe }) => {
   await hr.getByRole('button', { name: 'Add employee' }).click();
   await hr.getByLabel('Name', { exact: true }).fill('Asha Patil');
   await hr.getByLabel('Designation').fill('Manager');
-  await hr.getByLabel('Department').fill('Finance');
+  await hr.getByLabel('Department').selectOption('Finance');
   await hr.getByLabel('Email').fill('asha@example.com');
   await hr.getByLabel('Username').fill('asha');
   await hr.getByLabel('Password').fill('short');
@@ -53,7 +53,7 @@ test('HR adds employees and a vendor', async ({ cafe }) => {
   await hr.getByRole('button', { name: 'Add employee' }).click();
   await hr.getByLabel('Name', { exact: true }).fill('Ravi Kumar Venkatasubramanian Iyer');
   await hr.getByLabel('Designation').fill('Deputy General Manager');
-  await hr.getByLabel('Department').fill('Rolling Stock');
+  await hr.getByLabel('Department').selectOption('Systems/O&M');
   await hr.getByLabel('Email').fill('ravi@example.com');
   await hr.getByLabel('Has Sodexo').check();
   await hr.getByLabel('Username').fill('ravi');

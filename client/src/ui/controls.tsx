@@ -44,14 +44,22 @@ export function Field({ label, hint, error, className = '', prefix, ...rest }: I
   );
 }
 
-export function Select({ label, children, value, onChange, className = '' }: {
-  label: string; children: ReactNode; value: string; onChange(value: string): void; className?: string;
+export function Select({ label, hint, error, required, children, value, onChange, className = '' }: {
+  label: string; hint?: string; error?: string; required?: boolean; children: ReactNode; value: string; onChange(value: string): void; className?: string;
 }) {
   const id = useId();
   return (
     <div className={className}>
       <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">{label}</label>
-      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className={`${BOX} border-line pr-2`}>{children}</select>
+      <select
+        id={id} required={required} value={value} aria-invalid={Boolean(error)}
+        aria-describedby={error || hint ? `${id}-note` : undefined}
+        onChange={(event) => onChange(event.target.value)}
+        className={`${BOX} ${error ? 'border-due' : 'border-line'} pr-2`}
+      >
+        {children}
+      </select>
+      {(error || hint) && <p id={`${id}-note`} className={`mt-1 text-sm ${error ? 'font-medium text-due' : 'text-muted'}`}>{error ?? hint}</p>}
     </div>
   );
 }

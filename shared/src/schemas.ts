@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_AMOUNT_PAISE } from './constants.ts';
+import { DEPARTMENTS, MAX_AMOUNT_PAISE, type Department } from './constants.ts';
 
 const required = (label: string, max: number) =>
   z.string({ error: `${label} is required` }).trim().min(1, `${label} is required`).max(max, `${label} is too long`);
@@ -49,11 +49,30 @@ export const loginBody = z.object({
 });
 export const changePasswordBody = z.object({ current: z.string().min(1, 'Enter your current password').max(128), next: password });
 
+const DEPARTMENT_LOOKUP = new Map<string, Department>(
+  DEPARTMENTS.map((dept) => [dept.toLowerCase(), dept]),
+);
+const department = z
+  .string({ error: 'Department is required' })
+  .trim()
+  .transform((value, ctx) => {
+    if (!value) {
+      ctx.addIssue({ code: 'custom', message: 'Department is required' });
+      return z.NEVER;
+    }
+    const match = DEPARTMENT_LOOKUP.get(value.toLowerCase());
+    if (!match) {
+      ctx.addIssue({ code: 'custom', message: `Invalid department "${value}". Choose one of the allowed departments.` });
+      return z.NEVER;
+    }
+    return match;
+  });
+
 export const employeeCreateBody = z.object({
   name: required('Name', 120),
   employeeCode: optional('Employee ID', 40),
   designation: text('Designation', 80),
-  department: text('Department', 80),
+  department,
   email,
   isSodexo: z.boolean().default(false),
   username,

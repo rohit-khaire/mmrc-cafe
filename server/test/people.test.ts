@@ -11,7 +11,7 @@ beforeEach(async () => {
   hr = await t.as(await makeAdmin(t.db.pool));
 });
 
-const peon = { name: 'Ramesh Kale', email: 'ramesh@example.com', username: 'ramesh', password: 'ramesh-123' };
+const peon = { name: 'Ramesh Kale', department: 'Finance', email: 'ramesh@example.com', username: 'ramesh', password: 'ramesh-123' };
 const vendor = { businessName: 'Metro Foods', email: 'metro@example.com', username: 'metrofoods', password: 'metro-1234' };
 
 describe('employees', () => {
@@ -31,6 +31,18 @@ describe('employees', () => {
     const { body: created } = await hr.post('/admin/employees', peon).expect(200);
     const patch = await hr.patch(`/admin/employees/${created.id}`, { ...created, email: '' });
     expect([patch.status, Object.keys(patch.body.fields)]).toEqual([400, ['email']]);
+  });
+
+  test('department must be one of the 13 allowed values (case-insensitive)', async () => {
+    const { department: _, ...withoutDept } = peon;
+    for (const body of [withoutDept, { ...peon, department: '' }, { ...peon, department: 'Rolling Stock' }]) {
+      const res = await hr.post('/admin/employees', body);
+      expect([res.status, Object.keys(res.body.fields)]).toEqual([400, ['department']]);
+    }
+    const created = await hr.post('/admin/employees', { ...peon, department: 'maintainance staff (vendor)' }).expect(200);
+    expect(created.body.department).toBe('Maintainance Staff (Vendor)');
+    const patch = await hr.patch(`/admin/employees/${created.body.id}`, { ...created.body, department: 'Unknown Dept' });
+    expect([patch.status, Object.keys(patch.body.fields)]).toEqual([400, ['department']]);
   });
 
   test('two employees can both have no employee ID, but a real ID is unique', async () => {
@@ -87,7 +99,7 @@ describe('employees', () => {
   });
 
   test('search finds by name, department or ID, and treats % as text', async () => {
-    await hr.post('/admin/employees', { ...peon, department: 'Admin', employeeCode: 'M-77' });
+    await hr.post('/admin/employees', { ...peon, department: 'Administration', employeeCode: 'M-77' });
     for (const q of ['rames', 'admin', 'm-77']) expect((await hr.get(`/admin/employees?q=${q}`)).body.total, q).toBe(1);
     expect((await hr.get('/admin/employees?q=%25')).body.total).toBe(0);
   });
@@ -118,7 +130,7 @@ test('a vendor can be added, edited, deleted and brought back', async () => {
   await hr.post(`/admin/caterers/${body.id}/reactivate`).expect(204);
   expect((await hr.get('/admin/caterers')).body.total).toBe(1);
   // An employee's address can't be used to reach a vendor.
-  expect((await hr.patch(`/admin/employees/${body.id}`, { name: 'X', email: 'x@example.com', username: 'xyz' })).status).toBe(404);
+  expect((await hr.patch(`/admin/employees/${body.id}`, { name: 'X', department: 'Finance', email: 'x@example.com', username: 'xyz' })).status).toBe(404);
 });
 
 async function hrAgain() {

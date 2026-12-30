@@ -26,3 +26,20 @@ export const MEALS: readonly { id: Meal; label: string }[] = [
   { id: 'snacks', label: 'Evening Snacks' },
   { id: 'all_day', label: 'Tea' },
 ];
+
+export const DEPARTMENTS = [
+  'Administration',
+  'Finance',
+  'Planning',
+  'Projects',
+  'Systems',
+  'Systems/O&M',
+  'Vigilance',
+  'Outsource Agency Staff (HR)',
+  'Maintainance Staff (Vendor)',
+  'IT & ERP Agency Staff (IT)',
+  'House - Keeping Agency',
+  'Security',
+  'Others',
+] as const;
+export type Department = (typeof DEPARTMENTS)[number];

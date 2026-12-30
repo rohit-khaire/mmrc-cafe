@@ -1,8 +1,8 @@
 import { Users } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { ALLOWANCE, formatINR, type EmployeeRow } from '@mmrc/shared';
+import { ALLOWANCE, DEPARTMENTS, formatINR, type EmployeeRow } from '@mmrc/shared';
 import { api } from '../api.ts';
-import { Button, Checkbox, Field } from '../ui/controls.tsx';
+import { Button, Checkbox, Field, Select } from '../ui/controls.tsx';
 import { Dialog, useAction } from '../ui/dialog.tsx';
 import { Badge, Notice } from '../ui/display.tsx';
 import { EmployeeImport } from './EmployeeImport.tsx';
@@ -27,8 +27,9 @@ export const Employees = () => (
 
 function EmployeeForm({ row, close }: { row: EmployeeRow | null; close(saved: boolean): void }) {
   const { busy, error, run } = useAction();
+  const initialDepartment = DEPARTMENTS.find((d) => d.toLowerCase() === (row?.department ?? '').trim().toLowerCase()) ?? row?.department ?? '';
   const [form, setForm] = useState({
-    name: row?.name ?? '', employeeCode: row?.employeeCode ?? '', designation: row?.designation ?? '', department: row?.department ?? '',
+    name: row?.name ?? '', employeeCode: row?.employeeCode ?? '', designation: row?.designation ?? '', department: initialDepartment,
     email: row?.email ?? '', username: row?.username ?? '', password: '', isSodexo: row?.isSodexo ?? false,
   });
   const field = (key: Exclude<keyof typeof form, 'isSodexo'>) => ({
@@ -46,7 +47,19 @@ function EmployeeForm({ row, close }: { row: EmployeeRow | null; close(saved: bo
         <Field label="Name" {...field('name')} maxLength={120} required />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Designation" {...field('designation')} maxLength={80} />
-          <Field label="Department" {...field('department')} maxLength={80} />
+          <Select
+            label="Department"
+            value={form.department}
+            error={error?.fields.department}
+            onChange={(department) => setForm({ ...form, department })}
+            required
+          >
+            <option value="">Select department</option>
+            {row?.department && !DEPARTMENTS.some((d) => d.toLowerCase() === row.department.trim().toLowerCase()) && (
+              <option value={row.department} disabled>{row.department} (not allowed — choose another)</option>
+            )}
+            {DEPARTMENTS.map((dept) => <option key={dept} value={dept}>{dept}</option>)}
+          </Select>
           <Field label="Employee ID (optional)" {...field('employeeCode')} maxLength={40} />
           <Field label="Email" type="email" hint="For the 7 PM auto-debit notice" {...field('email')} maxLength={200} required />
         </div>
