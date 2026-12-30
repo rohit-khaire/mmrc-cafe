@@ -60,7 +60,7 @@ function ImportDialog({ close }: { close(): void }) {
   return <Dialog title="Import employees" onClose={() => { if (!busy) close(); }}>
     <div className="space-y-4">
       <a className="font-semibold underline" download="employees.csv" href={'data:text/csv;charset=utf-8,' + encodeURIComponent(headers.join(',') + '\r\n')}>Download CSV template</a>
-      <p className="text-sm">CSV or Excel (.xlsx, first sheet), up to 500 rows and 2 MB. Use Yes or No for Has Sodexo. Format IDs and passwords as text. Use unique passwords of at least 8 characters and keep the file private.</p>
+      <p className="text-sm">CSV or Excel (.xlsx, first sheet), up to 500 rows and 2 MB. Email is required. Use Yes or No for Has Sodexo. Format IDs and passwords as text. Use unique passwords of at least 8 characters and keep the file private.</p>
       <input aria-label="Employee file" className="w-full" type="file" accept=".csv,.xlsx" disabled={busy} onChange={e => {
         const file = e.target.files?.[0]; e.target.value = ''; if (file) void load(file);
       }}/>

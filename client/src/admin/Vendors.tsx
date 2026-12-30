@@ -45,7 +45,7 @@ function VendorForm({ row, close }: { row: CatererRow | null; close(saved: boole
           <Field label="Contact person" {...field('contactPerson')} maxLength={120} />
           <Field label="Phone" type="tel" {...field('phone')} maxLength={30} />
         </div>
-        <Field label="Email (optional)" type="email" {...field('email')} />
+        <Field label="Email" type="email" {...field('email')} maxLength={200} required />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Username" autoCapitalize="none" spellCheck={false} autoComplete="off" {...field('username')} maxLength={60} required />
           <Field

@@ -48,7 +48,7 @@ function EmployeeForm({ row, close }: { row: EmployeeRow | null; close(saved: bo
           <Field label="Designation" {...field('designation')} maxLength={80} />
           <Field label="Department" {...field('department')} maxLength={80} />
           <Field label="Employee ID (optional)" {...field('employeeCode')} maxLength={40} />
-          <Field label="Email (optional)" type="email" hint="For the 7 PM auto-debit notice" {...field('email')} />
+          <Field label="Email" type="email" hint="For the 7 PM auto-debit notice" {...field('email')} maxLength={200} required />
         </div>
         <div className={`rounded-xl border px-4 pt-2 pb-1 ${form.isSodexo ? 'border-tea/40 bg-tea-wash' : 'border-line'}`}>
           <Checkbox checked={form.isSodexo} onChange={(isSodexo) => setForm({ ...form, isSodexo })}>

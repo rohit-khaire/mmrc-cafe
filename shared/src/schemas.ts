@@ -34,9 +34,11 @@ const password = z
   .min(8, 'Password needs at least 8 characters')
   .max(128, 'Password is too long');
 const email = z
-  .union([z.literal(''), z.email('Enter a valid email address').max(200)])
-  .nullish()
-  .transform((value) => value || null);
+  .string({ error: 'Email is required' })
+  .trim()
+  .min(1, 'Email is required')
+  .max(200, 'Email is too long')
+  .pipe(z.email('Enter a valid email address'));
 
 export const loginBody = z.object({
   role: z.enum(['employee', 'caterer', 'super_admin']),

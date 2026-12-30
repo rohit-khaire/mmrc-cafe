@@ -16,9 +16,9 @@ let payPath: string;
 test.beforeAll(async ({ cafe, browser }) => {
   const { rows } = await cafe.db.pool.query(`SELECT id FROM users WHERE username = 'admin'`);
   const admin = await cafe.as(rows[0].id);
-  await admin.post('/admin/employees', { name: 'Asha Patil', designation: 'Manager', department: 'Finance', username: 'asha', password: 'asha-pass-1', isSodexo: false });
-  await admin.post('/admin/employees', { name: 'Ravi Kumar Venkatasubramanian Iyer', designation: 'Deputy General Manager', department: 'Rolling Stock', username: 'ravi', password: 'ravi-pass-1', isSodexo: true });
-  const vendor = await admin.post('/admin/caterers', { businessName: 'Metro Foods', username: 'metrofoods', password: 'metro-pass-1' });
+  await admin.post('/admin/employees', { name: 'Asha Patil', designation: 'Manager', department: 'Finance', email: 'asha@example.com', username: 'asha', password: 'asha-pass-1', isSodexo: false });
+  await admin.post('/admin/employees', { name: 'Ravi Kumar Venkatasubramanian Iyer', designation: 'Deputy General Manager', department: 'Rolling Stock', email: 'ravi@example.com', username: 'ravi', password: 'ravi-pass-1', isSodexo: true });
+  const vendor = await admin.post('/admin/caterers', { businessName: 'Metro Foods', email: 'metro@example.com', username: 'metrofoods', password: 'metro-pass-1' });
   await openCafe(cafe, vendor.body.id, [
     { name: 'Poha', category: 'food', price: 2500 }, { name: 'Veg Thali', category: 'food', price: 12_000, meal: 'lunch' }, { name: 'Masala Tea', category: 'tea', price: 1000 },
   ]);

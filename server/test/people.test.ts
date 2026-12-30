@@ -11,15 +11,26 @@ beforeEach(async () => {
   hr = await t.as(await makeAdmin(t.db.pool));
 });
 
-const peon = { name: 'Ramesh Kale', username: 'ramesh', password: 'ramesh-123' };
-const vendor = { businessName: 'Metro Foods', username: 'metrofoods', password: 'metro-1234' };
+const peon = { name: 'Ramesh Kale', email: 'ramesh@example.com', username: 'ramesh', password: 'ramesh-123' };
+const vendor = { businessName: 'Metro Foods', email: 'metro@example.com', username: 'metrofoods', password: 'metro-1234' };
 
 describe('employees', () => {
-  test('one without an employee ID or email can be added and gets the full allowance', async () => {
+  test('one without an employee ID can be added and gets the full allowance', async () => {
     const res = await hr.post('/admin/employees', peon);
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ name: 'Ramesh Kale', employeeCode: null, email: null, isSodexo: false, isActive: true });
+    expect(res.body).toMatchObject({ name: 'Ramesh Kale', employeeCode: null, email: 'ramesh@example.com', isSodexo: false, isActive: true });
     expect(await balances(t.db.pool, res.body.id)).toEqual({ food: 100000, tea: 60000, outstanding: 0 });
+  });
+
+  test('email is required and must be valid when adding or updating an employee', async () => {
+    const { email: _, ...withoutEmail } = peon;
+    for (const body of [withoutEmail, { ...peon, email: '' }, { ...peon, email: '   ' }, { ...peon, email: 'not-an-email' }]) {
+      const res = await hr.post('/admin/employees', body);
+      expect([res.status, Object.keys(res.body.fields)]).toEqual([400, ['email']]);
+    }
+    const { body: created } = await hr.post('/admin/employees', peon).expect(200);
+    const patch = await hr.patch(`/admin/employees/${created.id}`, { ...created, email: '' });
+    expect([patch.status, Object.keys(patch.body.fields)]).toEqual([400, ['email']]);
   });
 
   test('two employees can both have no employee ID, but a real ID is unique', async () => {
@@ -91,8 +102,15 @@ describe('employees', () => {
 });
 
 test('a vendor can be added, edited, deleted and brought back', async () => {
+  const { email: _, ...vendorWithoutEmail } = vendor;
+  for (const invalid of [vendorWithoutEmail, { ...vendor, email: '' }, { ...vendor, email: 'bad' }]) {
+    const res = await hr.post('/admin/caterers', invalid);
+    expect([res.status, Object.keys(res.body.fields)]).toEqual([400, ['email']]);
+  }
   const { body } = await hr.post('/admin/caterers', vendor).expect(200);
-  expect(body).toMatchObject({ businessName: 'Metro Foods', isActive: true });
+  expect(body).toMatchObject({ businessName: 'Metro Foods', email: 'metro@example.com', isActive: true });
+  const cleared = await hr.patch(`/admin/caterers/${body.id}`, { ...body, email: '' });
+  expect([cleared.status, Object.keys(cleared.body.fields)]).toEqual([400, ['email']]);
   const edited = await hr.patch(`/admin/caterers/${body.id}`, { ...body, phone: '022 1234' });
   expect(edited.body.phone).toBe('022 1234');
   await hr.delete(`/admin/caterers/${body.id}`).expect(204);
@@ -100,7 +118,7 @@ test('a vendor can be added, edited, deleted and brought back', async () => {
   await hr.post(`/admin/caterers/${body.id}/reactivate`).expect(204);
   expect((await hr.get('/admin/caterers')).body.total).toBe(1);
   // An employee's address can't be used to reach a vendor.
-  expect((await hr.patch(`/admin/employees/${body.id}`, { name: 'X', username: 'xyz' })).status).toBe(404);
+  expect((await hr.patch(`/admin/employees/${body.id}`, { name: 'X', email: 'x@example.com', username: 'xyz' })).status).toBe(404);
 });
 
 async function hrAgain() {
