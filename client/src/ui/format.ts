@@ -1,4 +1,4 @@
-import { istDate } from '@mmrc/shared';
+import { istDate, parseRupees } from '@mmrc/shared';
 
 const inIndia = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', ...options });
 const time = inIndia({ hour: 'numeric', minute: '2-digit', hour12: true });
@@ -25,4 +25,12 @@ export function showDayHeading(date: string): string {
   if (date === today) return 'Today';
   if (Date.parse(today) - Date.parse(date) === 86_400_000) return 'Yesterday';
   return showDate(date);
+}
+
+/** Reads a typed rupee amount including 0 as paise. Returns null if blank or invalid. */
+export function parseNonNegativeRupees(input: string): number | null {
+  const trimmed = input.trim().replace(/^₹\s*/, '');
+  if (trimmed === '') return null;
+  if (/^0+(?:\.0{1,2})?$/.test(trimmed)) return 0;
+  return parseRupees(trimmed);
 }

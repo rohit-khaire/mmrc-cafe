@@ -6,6 +6,7 @@ import { Button, Field, Select } from '../ui/controls.tsx';
 import { Dialog } from '../ui/dialog.tsx';
 import { Notice } from '../ui/display.tsx';
 import { csvRows, headers, preview, validateRow, validateRows, type ImportRow, type RawEmployeeRow } from './importRows.ts';
+import { useAllowanceSettings } from './Wallet.tsx';
 
 export function EmployeeImport() {
   const [open, setOpen] = useState(false);
@@ -217,7 +218,9 @@ function FixImportRowDialog({ row, otherRows, onBack, onSave, onCreated }: {
     return checked;
   }
 
-  const allowance = form.sodexo === 'Yes' ? ALLOWANCE.sodexo : ALLOWANCE.normal;
+  const { data: settings } = useAllowanceSettings();
+  const currentNormal = settings?.current ?? ALLOWANCE.normal;
+  const allowance = form.sodexo === 'Yes' ? { food: 0, tea: currentNormal.tea } : currentNormal;
 
   const handleSave = (event: FormEvent) => {
     event.preventDefault();

@@ -11,6 +11,7 @@ import { eventRoutes } from './events.ts';
 import type { AuthUser, Route } from './http.ts';
 import { dailyMenuRoutes } from './menu/dailyMenu.ts';
 import { masterMenuRoutes } from './menu/masterMenu.ts';
+import { allowanceRoutes } from './money/allowance.ts';
 import { historyRoutes } from './orders/history.ts';
 import { orderRoutes } from './orders/orders.ts';
 import { paymentRequestRoutes } from './orders/paymentRequests.ts';
@@ -22,6 +23,7 @@ export const routes: Route[] = [
   ...authRoutes,
   ...employeeRoutes,
   ...catererRoutes,
+  ...allowanceRoutes,
   ...masterMenuRoutes,
   ...dailyMenuRoutes,
   ...orderRoutes,

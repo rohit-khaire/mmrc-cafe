@@ -24,6 +24,11 @@ export function monthEnd(month: string): string {
   return new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10);
 }
 
+/** The first day of the month after `month` ('YYYY-MM-01'). */
+export function nextMonth(month: string): string {
+  return addDays(monthEnd(month), 1);
+}
+
 /** 7 PM today in India, or 7 PM tomorrow once today's has passed. */
 export function autoDebitDeadline(now: Date): Date {
   const midnight = Date.parse(istDate(now)) - IST_OFFSET_MS;

@@ -1,21 +1,16 @@
 import { Users } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { ALLOWANCE, DEPARTMENTS, formatINR, parseRupees, type EmployeeRow } from '@mmrc/shared';
+import { ALLOWANCE, DEPARTMENTS, formatINR, type EmployeeRow } from '@mmrc/shared';
 import { api } from '../api.ts';
 import { Button, Checkbox, Field, Select } from '../ui/controls.tsx';
 import { Dialog, useAction } from '../ui/dialog.tsx';
 import { Badge, Notice } from '../ui/display.tsx';
+import { parseNonNegativeRupees } from '../ui/format.ts';
 import { EmployeeImport } from './EmployeeImport.tsx';
 import { PeopleList } from './PeopleList.tsx';
+import { useAllowanceSettings } from './Wallet.tsx';
 
 const PATH = '/admin/employees';
-
-const parseAllowance = (input: string): number | null => {
-  const trimmed = input.trim().replace(/^₹\s*/, '');
-  if (trimmed === '') return null;
-  if (/^0+(?:\.0{1,2})?$/.test(trimmed)) return 0;
-  return parseRupees(trimmed);
-};
 
 export const Employees = () => (
   <PeopleList<EmployeeRow>
@@ -34,6 +29,7 @@ export const Employees = () => (
 
 function EmployeeForm({ row, close }: { row: EmployeeRow | null; close(saved: boolean): void }) {
   const { busy, error, run } = useAction();
+  const { data: settings } = useAllowanceSettings();
   const initialDepartment = DEPARTMENTS.find((d) => d.toLowerCase() === (row?.department ?? '').trim().toLowerCase()) ?? row?.department ?? '';
   const [form, setForm] = useState({
     name: row?.name ?? '', employeeCode: row?.employeeCode ?? '', designation: row?.designation ?? '', department: initialDepartment,
@@ -47,9 +43,12 @@ function EmployeeForm({ row, close }: { row: EmployeeRow | null; close(saved: bo
   const field = (key: Exclude<keyof typeof form, 'isSodexo'>) => ({
     value: form[key], error: error?.fields[key], onChange: (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value }),
   });
-  const allowance = form.isSodexo ? ALLOWANCE.sodexo : ALLOWANCE.normal;
-  const foodPaise = form.isSodexo ? 0 : parseAllowance(joineeFood);
-  const teaPaise = parseAllowance(joineeTea);
+  const currentNormal = settings?.current ?? ALLOWANCE.normal;
+  const upcomingNormal = settings?.scheduled ?? currentNormal;
+  const allowance = form.isSodexo ? { food: 0, tea: currentNormal.tea } : currentNormal;
+  const nextAllowance = form.isSodexo ? { food: 0, tea: upcomingNormal.tea } : upcomingNormal;
+  const foodPaise = form.isSodexo ? 0 : parseNonNegativeRupees(joineeFood);
+  const teaPaise = parseNonNegativeRupees(joineeTea);
   const creditTotal = isNewJoinee
     ? (foodPaise !== null && teaPaise !== null ? foodPaise + teaPaise : null)
     : allowance.food + allowance.tea;
@@ -107,7 +106,9 @@ function EmployeeForm({ row, close }: { row: EmployeeRow | null; close(saved: bo
             <b>Has Sodexo</b>
             <span className="block text-sm text-muted">
               {row && row.isSodexo !== form.isSodexo ? 'From next month: ' : 'Each month: '}
-              {allowance.food > 0 ? `${formatINR(allowance.food)} Food and ${formatINR(allowance.tea)} Tea` : `${formatINR(allowance.tea)} Tea only`}
+              {(row && row.isSodexo !== form.isSodexo ? nextAllowance : allowance).food > 0
+                ? `${formatINR((row && row.isSodexo !== form.isSodexo ? nextAllowance : allowance).food)} Food and ${formatINR((row && row.isSodexo !== form.isSodexo ? nextAllowance : allowance).tea)} Tea`
+                : `${formatINR((row && row.isSodexo !== form.isSodexo ? nextAllowance : allowance).tea)} Tea only`}
             </span>
           </Checkbox>
         </div>
@@ -123,7 +124,7 @@ function EmployeeForm({ row, close }: { row: EmployeeRow | null; close(saved: bo
             >
               <b>New Joinee</b>
               <span className="block text-sm text-muted">
-                Set Food &amp; Tea balance for this month only. From next month: {formatINR(allowance.food + allowance.tea)} ({allowance.food > 0 ? `${formatINR(allowance.food)} Food, ${formatINR(allowance.tea)} Tea` : `${formatINR(allowance.tea)} Tea only`}).
+                Set Food &amp; Tea balance for this month only. From next month: {formatINR(nextAllowance.food + nextAllowance.tea)} ({nextAllowance.food > 0 ? `${formatINR(nextAllowance.food)} Food, ${formatINR(nextAllowance.tea)} Tea` : `${formatINR(nextAllowance.tea)} Tea only`}).
               </span>
             </Checkbox>
             {isNewJoinee && (

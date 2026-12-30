@@ -1,9 +1,10 @@
 import {
-  ALLOWANCE, formatINR, istDate, istMonth, monthEnd, splitPayment,
+  formatINR, istDate, istMonth, monthEnd, splitPayment,
   type Amounts, type Category, type Split, type TxnType,
 } from '@mmrc/shared';
 import type { Db, Tx } from '../db.ts';
 import { conflict, notFound } from '../errors.ts';
+import { getAllowanceForMonth } from './allowance.ts';
 
 /**
  * Every change to an employee's money goes through this file, in this order:
@@ -136,6 +137,9 @@ export async function lockAccount(
   }
   if (isActive && (row.credited_month === null || row.credited_month < month)) {
     const useCustom = row.credited_month === null && initial !== undefined;
+    const amounts = useCustom
+      ? initial.amounts
+      : await getAllowanceForMonth(tx, month).then((monthly) => (isSodexo ? { food: 0, tea: monthly.tea } : monthly));
     await post(
       tx, account,
       {
@@ -146,7 +150,7 @@ export async function lockAccount(
         note: useCustom ? initial.note : undefined,
         now,
       },
-      walletEntries(useCustom ? initial.amounts : (isSodexo ? ALLOWANCE.sodexo : ALLOWANCE.normal)),
+      walletEntries(amounts),
     );
     await tx.query(`UPDATE employee_accounts SET credited_month = $2 WHERE employee_id = $1`, [employeeId, month]);
   }

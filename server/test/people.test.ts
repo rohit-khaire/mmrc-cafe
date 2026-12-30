@@ -86,6 +86,55 @@ describe('employees', () => {
     ]);
   });
 
+  test('monthly wallet allowance change applies from next month without affecting current month', async () => {
+    const initial = await hr.get('/admin/allowance').expect(200);
+    expect(initial.body).toMatchObject({
+      currentMonth: '2027-01-01',
+      current: { food: 100000, tea: 60000 },
+      nextMonth: '2027-02-01',
+      scheduled: null,
+    });
+
+    const emp1 = await hr.post('/admin/employees', peon).expect(200);
+    const sodexoEmp = await hr.post('/admin/employees', { ...peon, username: 'sita', isSodexo: true }).expect(200);
+
+    // Schedule new allowance for February (₹1,200 Food + ₹700 Tea = ₹1,900).
+    const firstSave = await hr.put('/admin/allowance', { foodPaise: 150000, teaPaise: 80000 }).expect(200);
+    expect(firstSave.body.scheduled).toEqual({ food: 150000, tea: 80000 });
+    const updated = await hr.put('/admin/allowance', { foodPaise: 120000, teaPaise: 70000 }).expect(200);
+    expect(updated.body).toMatchObject({
+      current: { food: 100000, tea: 60000 },
+      scheduled: { food: 120000, tea: 70000 },
+    });
+
+    // Another employee added in January still receives January's allowance (₹1,000 + ₹600).
+    const emp2 = await hr.post('/admin/employees', { ...peon, username: 'jan_late' }).expect(200);
+    expect(await balances(t.db.pool, emp2.body.id)).toEqual({ food: 100000, tea: 60000, outstanding: 0 });
+
+    // On Feb 1st, everyone lapses leftover Jan funds and receives the new Feb allowance.
+    t.clock.set('2027-02-01T06:00:00Z');
+    await hrAgain();
+    const febSettings = await hr.get('/admin/allowance').expect(200);
+    expect(febSettings.body).toMatchObject({
+      currentMonth: '2027-02-01',
+      current: { food: 120000, tea: 70000 },
+      nextMonth: '2027-03-01',
+      scheduled: null,
+    });
+    await hr.patch(`/admin/employees/${emp1.body.id}`, { ...emp1.body }).expect(200);
+    await hr.patch(`/admin/employees/${sodexoEmp.body.id}`, { ...sodexoEmp.body }).expect(200);
+    expect(await balances(t.db.pool, emp1.body.id)).toEqual({ food: 120000, tea: 70000, outstanding: 0 });
+    expect(await balances(t.db.pool, sodexoEmp.body.id)).toEqual({ food: 0, tea: 70000, outstanding: 0 });
+
+    // New joinee in February can now receive up to the new ₹1,200 Food / ₹700 Tea cap.
+    const febJoinee = await hr.post('/admin/employees', {
+      ...peon,
+      username: 'feb_new',
+      initialAllowance: { foodPaise: 110000, teaPaise: 65000 },
+    }).expect(200);
+    expect(await balances(t.db.pool, febJoinee.body.id)).toEqual({ food: 110000, tea: 65000, outstanding: 0 });
+  });
+
   test('department must be one of the 13 allowed values (case-insensitive)', async () => {
     const { department: _, ...withoutDept } = peon;
     for (const body of [withoutDept, { ...peon, department: '' }, { ...peon, department: 'Rolling Stock' }]) {

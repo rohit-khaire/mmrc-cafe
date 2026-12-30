@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { addDays, autoDebitDeadline, istDate, istMonth, monthEnd } from '../src/index.ts';
+import { addDays, autoDebitDeadline, istDate, istMonth, monthEnd, nextMonth } from '../src/index.ts';
 
 test('the India date changes at 18:30 UTC', () => {
   expect(istDate(new Date('2027-01-31T18:29:59Z'))).toBe('2027-01-31');
@@ -22,4 +22,7 @@ test('date helpers handle month and leap-year ends', () => {
   expect(monthEnd('2027-12-01')).toBe('2027-12-31');
   expect(addDays('2027-01-31', 1)).toBe('2027-02-01');
   expect(addDays('2027-02-01', -1)).toBe('2027-01-31');
+  expect(nextMonth('2026-12-01')).toBe('2027-01-01');
+  expect(nextMonth('2028-02-01')).toBe('2028-03-01');
+  expect(nextMonth('2027-01-01')).toBe('2027-02-01');
 });
