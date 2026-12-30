@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { DEPARTMENTS, MAX_AMOUNT_PAISE, type Department } from './constants.ts';
+import { ALLOWANCE, DEPARTMENTS, MAX_AMOUNT_PAISE, type Department } from './constants.ts';
+import { formatINR } from './money.ts';
 
 const required = (label: string, max: number) =>
   z.string({ error: `${label} is required` }).trim().min(1, `${label} is required`).max(max, `${label} is too long`);
@@ -68,7 +69,7 @@ const department = z
     return match;
   });
 
-export const employeeCreateBody = z.object({
+const employeeBaseBody = z.object({
   name: required('Name', 120),
   employeeCode: optional('Employee ID', 40),
   designation: text('Designation', 80),
@@ -78,7 +79,31 @@ export const employeeCreateBody = z.object({
   username,
   password,
 });
-export const employeeUpdateBody = employeeCreateBody.extend({ password: password.optional() });
+export const employeeCreateBody = employeeBaseBody
+  .extend({
+    initialAllowance: z.object({ foodPaise: amount, teaPaise: amount }).optional(),
+  })
+  .superRefine((body, ctx) => {
+    if (!body.initialAllowance) return;
+    const max = body.isSodexo ? ALLOWANCE.sodexo : ALLOWANCE.normal;
+    if (body.initialAllowance.foodPaise > max.food) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['initialAllowance', 'foodPaise'],
+        message: body.isSodexo
+          ? 'Sodexo employees receive Tea allowance only (Food must be ₹0)'
+          : `Cannot exceed normal monthly Food allowance (${formatINR(max.food)})`,
+      });
+    }
+    if (body.initialAllowance.teaPaise > max.tea) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['initialAllowance', 'teaPaise'],
+        message: `Cannot exceed normal monthly Tea allowance (${formatINR(max.tea)})`,
+      });
+    }
+  });
+export const employeeUpdateBody = employeeBaseBody.extend({ password: password.optional() });
 
 export const catererCreateBody = z.object({
   businessName: required('Business name', 120),

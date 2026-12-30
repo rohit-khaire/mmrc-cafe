@@ -1,6 +1,6 @@
 import { Users } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { ALLOWANCE, DEPARTMENTS, formatINR, type EmployeeRow } from '@mmrc/shared';
+import { ALLOWANCE, DEPARTMENTS, formatINR, parseRupees, type EmployeeRow } from '@mmrc/shared';
 import { api } from '../api.ts';
 import { Button, Checkbox, Field, Select } from '../ui/controls.tsx';
 import { Dialog, useAction } from '../ui/dialog.tsx';
@@ -9,6 +9,13 @@ import { EmployeeImport } from './EmployeeImport.tsx';
 import { PeopleList } from './PeopleList.tsx';
 
 const PATH = '/admin/employees';
+
+const parseAllowance = (input: string): number | null => {
+  const trimmed = input.trim().replace(/^₹\s*/, '');
+  if (trimmed === '') return null;
+  if (/^0+(?:\.0{1,2})?$/.test(trimmed)) return 0;
+  return parseRupees(trimmed);
+};
 
 export const Employees = () => (
   <PeopleList<EmployeeRow>
@@ -32,15 +39,40 @@ function EmployeeForm({ row, close }: { row: EmployeeRow | null; close(saved: bo
     name: row?.name ?? '', employeeCode: row?.employeeCode ?? '', designation: row?.designation ?? '', department: initialDepartment,
     email: row?.email ?? '', username: row?.username ?? '', password: '', isSodexo: row?.isSodexo ?? false,
   });
+  const [isNewJoinee, setIsNewJoinee] = useState(false);
+  const [joineeFood, setJoineeFood] = useState('');
+  const [joineeTea, setJoineeTea] = useState('');
+  const [joineeErrors, setJoineeErrors] = useState<{ food?: string; tea?: string }>({});
+
   const field = (key: Exclude<keyof typeof form, 'isSodexo'>) => ({
     value: form[key], error: error?.fields[key], onChange: (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value }),
   });
   const allowance = form.isSodexo ? ALLOWANCE.sodexo : ALLOWANCE.normal;
+  const foodPaise = form.isSodexo ? 0 : parseAllowance(joineeFood);
+  const teaPaise = parseAllowance(joineeTea);
+  const creditTotal = isNewJoinee
+    ? (foodPaise !== null && teaPaise !== null ? foodPaise + teaPaise : null)
+    : allowance.food + allowance.tea;
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const body = { ...form, password: form.password || undefined };
+    let initialAllowance: { foodPaise: number; teaPaise: number } | undefined;
+    if (!row && isNewJoinee) {
+      const nextErrors: { food?: string; tea?: string } = {};
+      if (foodPaise === null) nextErrors.food = 'Enter an amount (0 or more)';
+      else if (foodPaise > allowance.food) nextErrors.food = `Cannot exceed ${formatINR(allowance.food)}`;
+      if (teaPaise === null) nextErrors.tea = 'Enter an amount (0 or more)';
+      else if (teaPaise > allowance.tea) nextErrors.tea = `Cannot exceed ${formatINR(allowance.tea)}`;
+      setJoineeErrors(nextErrors);
+      if (nextErrors.food || nextErrors.tea) return;
+      initialAllowance = { foodPaise: foodPaise!, teaPaise: teaPaise! };
+    } else {
+      setJoineeErrors({});
+    }
+    const body = { ...form, password: form.password || undefined, ...(initialAllowance ? { initialAllowance } : {}) };
     if (await run(() => api(row ? `${PATH}/${row.id}` : PATH, { method: row ? 'PATCH' : 'POST', body }))) close(true);
   };
+
   return (
     <Dialog title={row ? `Edit ${row.name}` : 'Add employee'} onClose={() => close(false)}>
       <form onSubmit={submit} className="space-y-4" autoComplete="off">
@@ -64,7 +96,14 @@ function EmployeeForm({ row, close }: { row: EmployeeRow | null; close(saved: bo
           <Field label="Email" type="email" hint="For the 7 PM auto-debit notice" {...field('email')} maxLength={200} required />
         </div>
         <div className={`rounded-xl border px-4 pt-2 pb-1 ${form.isSodexo ? 'border-tea/40 bg-tea-wash' : 'border-line'}`}>
-          <Checkbox checked={form.isSodexo} onChange={(isSodexo) => setForm({ ...form, isSodexo })}>
+          <Checkbox
+            checked={form.isSodexo}
+            onChange={(isSodexo) => {
+              setForm({ ...form, isSodexo });
+              if (isSodexo) setJoineeFood('0');
+              setJoineeErrors((prev) => ({ ...prev, food: undefined }));
+            }}
+          >
             <b>Has Sodexo</b>
             <span className="block text-sm text-muted">
               {row && row.isSodexo !== form.isSodexo ? 'From next month: ' : 'Each month: '}
@@ -72,6 +111,56 @@ function EmployeeForm({ row, close }: { row: EmployeeRow | null; close(saved: bo
             </span>
           </Checkbox>
         </div>
+        {!row && (
+          <div className={`rounded-xl border px-4 pt-2 pb-3 ${isNewJoinee ? 'border-teal/40 bg-wash' : 'border-line pb-1'}`}>
+            <Checkbox
+              checked={isNewJoinee}
+              onChange={(checked) => {
+                setIsNewJoinee(checked);
+                setJoineeErrors({});
+                if (checked && form.isSodexo) setJoineeFood('0');
+              }}
+            >
+              <b>New Joinee</b>
+              <span className="block text-sm text-muted">
+                Set Food &amp; Tea balance for this month only. From next month: {formatINR(allowance.food + allowance.tea)} ({allowance.food > 0 ? `${formatINR(allowance.food)} Food, ${formatINR(allowance.tea)} Tea` : `${formatINR(allowance.tea)} Tea only`}).
+              </span>
+            </Checkbox>
+            {isNewJoinee && (
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <Field
+                  label="Food balance (this month)"
+                  prefix="₹"
+                  inputMode="decimal"
+                  placeholder={form.isSodexo ? '0' : 'e.g. 500'}
+                  value={form.isSodexo ? '0' : joineeFood}
+                  disabled={form.isSodexo}
+                  hint={form.isSodexo ? 'Sodexo employees get Tea only' : `Up to ${formatINR(allowance.food)}`}
+                  error={joineeErrors.food ?? error?.fields['initialAllowance.foodPaise']}
+                  onChange={(e) => {
+                    setJoineeFood(e.target.value);
+                    setJoineeErrors((prev) => ({ ...prev, food: undefined }));
+                  }}
+                  required
+                />
+                <Field
+                  label="Tea balance (this month)"
+                  prefix="₹"
+                  inputMode="decimal"
+                  placeholder="e.g. 300"
+                  value={joineeTea}
+                  hint={`Up to ${formatINR(allowance.tea)}`}
+                  error={joineeErrors.tea ?? error?.fields['initialAllowance.teaPaise']}
+                  onChange={(e) => {
+                    setJoineeTea(e.target.value);
+                    setJoineeErrors((prev) => ({ ...prev, tea: undefined }));
+                  }}
+                  required
+                />
+              </div>
+            )}
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Username" autoCapitalize="none" spellCheck={false} autoComplete="off" {...field('username')} maxLength={60} required />
           <Field
@@ -80,7 +169,9 @@ function EmployeeForm({ row, close }: { row: EmployeeRow | null; close(saved: bo
           />
         </div>
         {error && Object.keys(error.fields).length === 0 && <Notice tone="due">{error.message}</Notice>}
-        <Button type="submit" wide busy={busy} className="min-h-12">{row ? 'Save changes' : `Add employee and credit ${formatINR(allowance.food + allowance.tea)}`}</Button>
+        <Button type="submit" wide busy={busy} className="min-h-12">
+          {row ? 'Save changes' : creditTotal !== null ? `Add employee and credit ${formatINR(creditTotal)}` : 'Add employee'}
+        </Button>
       </form>
     </Dialog>
   );

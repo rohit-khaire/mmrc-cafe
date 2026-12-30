@@ -102,7 +102,12 @@ const minus = (amounts: Amounts): Amounts => ({ food: -amounts.food, tea: -amoun
  * Locks the employee's money until the transaction ends. If the month has changed, last month's
  * unused money lapses and the new allowance is credited first, so no payment can spend old money.
  */
-export async function lockAccount(tx: Tx, employeeId: number, now: Date): Promise<Account> {
+export async function lockAccount(
+  tx: Tx,
+  employeeId: number,
+  now: Date,
+  initial?: { amounts: Amounts; actorId: number; note: string },
+): Promise<Account> {
   const locked = await tx.query<{ food: number; tea: number; wallet_month: string; credited_month: string | null }>(
     `SELECT food_paise AS food, tea_paise AS tea, wallet_month, credited_month
        FROM employee_accounts WHERE employee_id = $1 FOR UPDATE`,
@@ -130,10 +135,18 @@ export async function lockAccount(tx: Tx, employeeId: number, now: Date): Promis
     await tx.query(`UPDATE employee_accounts SET wallet_month = $2 WHERE employee_id = $1`, [employeeId, month]);
   }
   if (isActive && (row.credited_month === null || row.credited_month < month)) {
+    const useCustom = row.credited_month === null && initial !== undefined;
     await post(
       tx, account,
-      { type: 'allowance', businessDate: istDate(now), allowanceMonth: month, now },
-      walletEntries(isSodexo ? ALLOWANCE.sodexo : ALLOWANCE.normal),
+      {
+        type: 'allowance',
+        businessDate: istDate(now),
+        allowanceMonth: month,
+        actorId: useCustom ? initial.actorId : null,
+        note: useCustom ? initial.note : undefined,
+        now,
+      },
+      walletEntries(useCustom ? initial.amounts : (isSodexo ? ALLOWANCE.sodexo : ALLOWANCE.normal)),
     );
     await tx.query(`UPDATE employee_accounts SET credited_month = $2 WHERE employee_id = $1`, [employeeId, month]);
   }

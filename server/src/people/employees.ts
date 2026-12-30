@@ -41,7 +41,18 @@ export const employeeRoutes: Route[] = [
           [id, body.name, body.employeeCode, body.designation, body.department, body.email, body.isSodexo],
         );
         await tx.query(`INSERT INTO employee_accounts (employee_id, wallet_month) VALUES ($1, $2)`, [id, istMonth(ctx.now)]);
-        await lockAccount(tx, id, ctx.now); // credits this month's allowance in full
+        await lockAccount(
+          tx,
+          id,
+          ctx.now,
+          body.initialAllowance
+            ? {
+                amounts: { food: body.initialAllowance.foodPaise, tea: body.initialAllowance.teaPaise },
+                actorId: ctx.user.id,
+                note: 'New joinee allowance (this month only)',
+              }
+            : undefined,
+        ); // credits this month's allowance (custom for new joinee, otherwise full)
         const { password: _, ...details } = body;
         await audit(tx, ctx.user.id, 'employee.create', id, details, ctx.now);
         return readEmployee(tx, id);
