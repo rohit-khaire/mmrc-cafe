@@ -150,6 +150,7 @@ export interface OrderView {
   placedAt: string;
   dispatchedAt: string | null;
   deliveredAt: string | null;
+  deliveredByRole: 'employee' | 'caterer' | null;
   cancelledAt: string | null;
 }
 
