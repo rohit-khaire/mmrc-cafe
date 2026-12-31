@@ -1,4 +1,4 @@
-ALTER TABLE employees ADD COLUMN is_meeting boolean NOT NULL DEFAULT false;
+ALTER TABLE employees ADD COLUMN IF NOT EXISTS is_meeting boolean NOT NULL DEFAULT false;
 
 -- Running total spent by each meeting account per caterer (payable by MMRC).
 CREATE TABLE meeting_balances (
