@@ -24,7 +24,7 @@ const Count = ({ n, className = '' }: { n?: number; className?: string }) =>
 
 const PHONE_SLOTS = 5;
 
-export function AppShell({ nav, header }: { nav: NavItem[]; header?: ReactNode }) {
+export function AppShell({ nav, header, wrapNavLabels }: { wrapNavLabels?: boolean; nav: NavItem[]; header?: ReactNode }) {
   useLive();
   const user = useUser();
   const { pathname } = useLocation();
@@ -71,7 +71,7 @@ export function AppShell({ nav, header }: { nav: NavItem[]; header?: ReactNode }
             <Notice tone="wait" className="no-print mb-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span>You are still using the default password. Change it before the café goes live.</span>
-                <Button kind="plain" onClick={() => setOpen('account')}>Change password</Button>
+                <Button kind="plain" onClick={() => setOpen('account')}>Change Password</Button>
               </div>
             </Notice>
           )}
@@ -89,7 +89,7 @@ export function AppShell({ nav, header }: { nav: NavItem[]; header?: ReactNode }
               {main
                 ? <span className="absolute -top-5 flex size-13 items-center justify-center rounded-full border-4 border-white bg-teal-deep text-white shadow-md"><Icon className="size-6" aria-hidden /></span>
                 : <Icon className="size-5.5" aria-hidden />}
-              <span className="max-w-full truncate">{short ?? label}</span>
+              <span className={wrapNavLabels ? "flex min-h-6 max-w-full items-center justify-center text-center text-[clamp(9px,2.75vw,12px)] leading-3 text-balance" : "max-w-full truncate"}>{short ?? label}</span>
               <Count n={badge} className="absolute top-1 left-1/2 ml-1" />
             </NavLink>
           ))}

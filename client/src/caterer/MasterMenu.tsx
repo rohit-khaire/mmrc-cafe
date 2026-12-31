@@ -12,7 +12,7 @@ import { useToast } from '../ui/toast.tsx';
 export const useMasterMenu = () =>
   useQuery({ queryKey: ['masterMenu'], queryFn: () => api<{ items: MenuItem[]; requests: MenuRequest[] }>('/caterer/menu') });
 
-const KIND = { add: 'New item', edit: 'Change', remove: 'Removal' };
+const KIND = { add: 'New Item', edit: 'Change', remove: 'Removal' };
 const CATEGORIES = [{ id: 'food', label: 'Food' }, { id: 'tea', label: 'Tea' }] as const;
 
 export function MasterMenu() {
@@ -23,7 +23,7 @@ export function MasterMenu() {
   const refresh = () => client.invalidateQueries({ queryKey: ['masterMenu'] });
   return (
     <>
-      <PageTitle title="Change menu" note="HR approves every new item, change and removal">
+      <PageTitle title="Master Menu" note="HR approves every new item, change and removal">
         <Button onClick={() => setEditing('new')}><Plus className="size-5" aria-hidden /> Add item</Button>
       </PageTitle>
       <Loaded query={menu}>
@@ -31,7 +31,7 @@ export function MasterMenu() {
           const waiting = new Set(requests.filter((request) => request.status === 'pending').map((request) => request.itemId));
           return (
             <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
-              <section aria-label="Master menu">
+              <section aria-label="Master Menu">
                 {items.length === 0
                   ? <Empty icon={BookOpenText} title="Your menu is empty">Add your first item. Once HR approves it, you can put it on today's menu.</Empty>
                   : (
@@ -107,9 +107,9 @@ function ItemDialog({ item, onClose, onDone }: { item: MenuItem | null; onClose(
     onClose();
   };
   return (
-    <Dialog title={item ? `Change ${item.name}` : 'Add an item'} onClose={onClose}>
+    <Dialog title={item ? `Change ${item.name}` : 'Add an Item'} onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
-        <Field label="Item name" placeholder="For example: Poha" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} error={error?.fields.name} />
+        <Field label="Item Name" placeholder="For example: Poha" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} error={error?.fields.name} />
         <Field label="Price" prefix="₹" inputMode="decimal" autoComplete="off" placeholder="0" value={price} onChange={(e) => setPrice(e.target.value)} error={error?.fields.pricePaise ?? (price && paise === null ? 'Enter a price such as 25 or 12.50' : undefined)} />
         <div>
           <p className="mb-1.5 text-sm font-semibold">Category</p>
@@ -117,7 +117,7 @@ function ItemDialog({ item, onClose, onDone }: { item: MenuItem | null; onClose(
           <p className="mt-1.5 text-sm text-muted">{category === 'food' ? 'Paid from the Food wallet.' : 'Paid from the Tea wallet, and available all day.'}</p>
         </div>
         {error && Object.keys(error.fields).length === 0 && <Notice tone="due">{error.message}</Notice>}
-        <Button type="submit" wide busy={busy} disabled={!name.trim() || paise === null}>Send to HR for approval</Button>
+        <Button type="submit" wide busy={busy} disabled={!name.trim() || paise === null}>Send to HR for Approval</Button>
       </form>
     </Dialog>
   );

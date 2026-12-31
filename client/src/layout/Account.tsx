@@ -8,7 +8,7 @@ import { Dialog, useAction } from '../ui/dialog.tsx';
 import { Notice } from '../ui/display.tsx';
 import { useToast } from '../ui/toast.tsx';
 
-const ROLE_NAME = { employee: 'Employee', meeting: 'Meeting account', caterer: 'Caterer', super_admin: 'Super Admin (HR)' };
+const ROLE_NAME = { employee: 'Employee', meeting: 'Meeting Account', caterer: 'Caterer', super_admin: 'Super Admin (HR)' };
 
 export function AccountDialog({ onClose }: { onClose(): void }) {
   const user = useUser();
@@ -25,7 +25,7 @@ export function AccountDialog({ onClose }: { onClose(): void }) {
     onClose();
   };
   return (
-    <Dialog title="Your account" onClose={onClose}>
+    <Dialog title="Your Account" onClose={onClose}>
       <div className="mb-5 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-lg font-bold">{user.name}</p>
@@ -34,12 +34,12 @@ export function AccountDialog({ onClose }: { onClose(): void }) {
         <Button kind="plain" onClick={logout}><LogOut className="size-4" aria-hidden /> Log out</Button>
       </div>
       <form onSubmit={submit} className="space-y-4 border-t border-line pt-5">
-        <h3 className="font-bold">Change password</h3>
+        <h3 className="font-bold">Change Password</h3>
         <input type="text" name="username" autoComplete="username" value={user.username} readOnly hidden />
-        <Field label="Current password" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} error={error?.fields.current} required />
-        <Field label="New password" type="password" autoComplete="new-password" hint="At least 8 characters" value={next} onChange={(e) => setNext(e.target.value)} error={error?.fields.next} required />
+        <Field label="Current Password" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} error={error?.fields.current} required />
+        <Field label="New Password" type="password" autoComplete="new-password" hint="At least 8 characters" value={next} onChange={(e) => setNext(e.target.value)} error={error?.fields.next} required />
         {error && Object.keys(error.fields).length === 0 && <Notice tone="due">{error.message}</Notice>}
-        <Button type="submit" busy={busy} wide>Change password</Button>
+        <Button type="submit" busy={busy} wide>Change Password</Button>
       </form>
     </Dialog>
   );

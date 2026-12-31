@@ -79,7 +79,7 @@ export function Loaded<T>({ query, children }: {
     return (
       <Notice tone="due">
         <p>{query.error.message}</p>
-        <Button kind="plain" className="mt-2" onClick={() => query.refetch()}>Try again</Button>
+        <Button kind="plain" className="mt-2" onClick={() => query.refetch()}>Try Again</Button>
       </Notice>
     );
   }

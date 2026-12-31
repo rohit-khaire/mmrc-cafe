@@ -11,7 +11,7 @@ import { useAllowanceSettings } from './Wallet.tsx';
 export function EmployeeImport() {
   const [open, setOpen] = useState(false);
   return <>
-    <Button kind="plain" onClick={() => setOpen(true)}>Import employees</Button>
+    <Button kind="plain" onClick={() => setOpen(true)}>Import Employees</Button>
     {open && <ImportDialog close={() => setOpen(false)} />}
   </>;
 }
@@ -120,15 +120,15 @@ function ImportDialog({ close }: { close(): void }) {
   const allDone = rows.length > 0 && createdCount === rows.length;
 
   return (
-    <Dialog title="Import employees" onClose={() => { if (!busy) close(); }}>
+    <Dialog title="Import Employees" onClose={() => { if (!busy) close(); }}>
       <div className="space-y-4">
-        <a className="font-semibold underline" download="employees.csv" href={'data:text/csv;charset=utf-8,' + encodeURIComponent(headers.join(',') + '\r\n')}>Download CSV template</a>
+        <a className="font-semibold underline" download="employees.csv" href={'data:text/csv;charset=utf-8,' + encodeURIComponent(headers.join(',') + '\r\n')}>Download CSV Template</a>
         <p className="text-sm">CSV or Excel (.xlsx, first sheet), up to 500 rows and 2 MB. Email and Department are required. Department matching is case-insensitive, and unknown departments are flagged so you can fix them. Use Yes or No for Has Sodexo. Format IDs and passwords as text. Use unique passwords of at least 8 characters and keep the file private.</p>
         <details className="text-sm text-muted">
           <summary className="cursor-pointer font-semibold text-ink">Allowed departments ({DEPARTMENTS.length})</summary>
           <p className="mt-1">{DEPARTMENTS.join(', ')}</p>
         </details>
-        <input aria-label="Employee file" className="w-full" type="file" accept=".csv,.xlsx" disabled={busy} onChange={e => {
+        <input aria-label="Employee File" className="w-full" type="file" accept=".csv,.xlsx" disabled={busy} onChange={e => {
           const file = e.target.files?.[0]; e.target.value = ''; if (file) void load(file);
         }}/>
         <p role="status">{message || (rows.length ? `${ready.length} ready${flagged.length ? `, ${flagged.length} need attention` : ''}.` : '')}</p>
@@ -159,7 +159,7 @@ function ImportDialog({ close }: { close(): void }) {
         {allDone || (stopped && ready.length === 0)
           ? <Button wide onClick={close}>Done</Button>
           : ready.length > 0
-            ? <Button wide busy={busy} onClick={create}>Create {ready.length} {ready.length === 1 ? 'employee' : 'employees'} and credit wallets</Button>
+            ? <Button wide busy={busy} onClick={create}>Create {ready.length} {ready.length === 1 ? 'employee' : 'employees'} and issue coupons</Button>
             : <Button wide kind="plain" disabled={busy} onClick={close}>Close</Button>}
       </div>
     </Dialog>
@@ -274,7 +274,7 @@ function FixImportRowDialog({ row, otherRows, onBack, onSave, onCreated }: {
             onChange={(value) => setValue('department', value)}
             required
           >
-            <option value="">Select department</option>
+            <option value="">Select Department</option>
             {hasUnknownOriginalDept && (
               <option value={row.raw.department.trim()} disabled>{row.raw.department.trim()} (not allowed — choose another)</option>
             )}
@@ -302,8 +302,8 @@ function FixImportRowDialog({ row, otherRows, onBack, onSave, onCreated }: {
         {topError && <Notice tone="due">{topError}</Notice>}
         <div className="flex flex-col gap-2 sm:flex-row">
           <Button kind="plain" onClick={onBack} disabled={busy} className="sm:flex-1">Back</Button>
-          <Button type="submit" kind="plain" disabled={busy} className="sm:flex-1">Save fix</Button>
-          <Button onClick={handleCreateNow} busy={busy} className="sm:flex-[1.4]">Create this employee</Button>
+          <Button type="submit" kind="plain" disabled={busy} className="sm:flex-1">Save Fix</Button>
+          <Button onClick={handleCreateNow} busy={busy} className="sm:flex-[1.4]">Create This Employee</Button>
         </div>
       </form>
     </Dialog>

@@ -57,12 +57,12 @@ test('an employee orders to the cabin and both sides follow the delivery', async
 
   await expect(caterer.getByText('Cabin 4, 3rd floor')).toBeVisible();
   await cafe.look(caterer, 'caterer-orders');
-  await caterer.getByRole('button', { name: 'Out for delivery' }).click();
+  await caterer.getByRole('button', { name: 'Out for Delivery' }).click();
   await expect(asha.getByRole('button', { name: 'I have received it' })).toBeVisible();
   await cafe.look(asha, 'employee-orders');
   await asha.getByRole('button', { name: 'I have received it' }).click();
   await expect(caterer.getByText('No orders waiting')).toBeVisible();
-  await caterer.getByText('Finished', { exact: true }).click();
+  await caterer.getByText('Completed', { exact: true }).click();
   await expect(caterer.getByText('Online · Delivered', { exact: true })).toBeVisible();
   await cafe.look(caterer, 'caterer-finished');
 });
@@ -76,7 +76,7 @@ test('the QR code prints on one page, and scanning it with a camera pays for foo
   payPath = new URL((await caterer.getByText(/^Opens http/).textContent())!.replace('Opens ', '')).pathname;
 
   await caterer.goto('/caterer');
-  await caterer.getByText('Counter', { exact: true }).click();
+  await caterer.getByText('Counter Orders', { exact: true }).click();
   await expect(caterer.getByText('No counter payments today')).toBeVisible();
 
   const video = info.outputPath('qr.y4m');
@@ -87,7 +87,7 @@ test('the QR code prints on one page, and scanning it with a camera pays for foo
   try {
     const phone = await cafe.open(camera);
     await cafe.login(phone, 'Employee', 'asha', 'asha-pass-1');
-    await phone.getByRole('link', { name: 'Scan & Pay' }).first().click();
+    await phone.getByRole('link', { name: 'Scan & Order' }).first().click();
     await expect(phone).toHaveURL(cafe.url + payPath, { timeout: 15_000 });
     await expect(phone.getByRole('heading', { name: 'Pay Metro Foods' })).toBeVisible();
     await payFor(phone, 'Both');
@@ -188,7 +188,7 @@ test('someone who leaves before the reply comes is told about that payment befor
     await route.fulfill({ response });
   });
   await pay.click();
-  await asha.getByRole('link', { name: 'History' }).locator('visible=true').click();
+  await asha.getByRole('link', { name: 'All Transactions' }).locator('visible=true').click();
   await expect(wentThrough).toBeVisible();
   await expect(wallet(asha, 'Tea')).toContainText('₹530');
   await asha.unroute('**/api/employee/pay/**');
@@ -201,9 +201,9 @@ test('a request to an employee can be changed, accepted, declined and withdrawn'
     await caterer.getByLabel('Who is this for?').fill('asha');
     await caterer.getByRole('button', { name: /Asha Patil/ }).click();
     for (let i = 0; i < teas; i += 1) await caterer.getByRole('button', { name: 'One more Masala Tea' }).click();
-    await caterer.getByLabel('Peon name (who collected)').fill('Ramesh');
+    await caterer.getByLabel('Peon Name (who collected)').fill('Ramesh');
     if (teas === 3) await cafe.look(caterer, 'caterer-send-request');
-    await caterer.getByRole('button', { name: `Send request for ₹${teas * 10}` }).click();
+    await caterer.getByRole('button', { name: `Send Request on Behalf of Asha Patil – ₹${teas * 10}` }).click();
     await expect(caterer.getByText('Request sent to Asha Patil')).toBeVisible();
   };
   await asha.goto('/notifications');
@@ -215,7 +215,7 @@ test('a request to an employee can be changed, accepted, declined and withdrawn'
   await asha.getByRole('button', { name: 'One less Masala Tea' }).click();
   await asha.getByLabel('Reason').fill('Only two were ordered');
   await cafe.look(asha, 'employee-modify');
-  await asha.getByRole('button', { name: 'Save changes' }).click();
+  await asha.getByRole('button', { name: 'Save Changes' }).click();
   await asha.getByRole('button', { name: 'Accept and pay ₹20' }).click();
   await expect(asha.getByText('Accepted', { exact: true })).toBeVisible();
   await expect(wallet(asha, 'Tea')).toContainText('₹510');
@@ -231,7 +231,7 @@ test('a request to an employee can be changed, accepted, declined and withdrawn'
   await dialog(caterer).getByRole('button', { name: 'Withdraw' }).click();
   await expect(caterer.getByText('Withdrawn', { exact: true })).toBeVisible();
   await cafe.look(caterer, 'caterer-requests');
-  await expect(asha.getByText('Withdrawn by the caterer')).toBeVisible();
+  await expect(asha.getByText('Withdrawn by the Caterer')).toBeVisible();
   await cafe.look(asha, 'employee-notifications-past');
   await expect(wallet(asha, 'Tea')).toContainText('₹510');
 });
@@ -242,7 +242,7 @@ test('the caterer cancels an order and the money comes back', async ({ cafe, isM
   await expect(wallet(ravi, 'Tea')).toContainText('₹600');
   await expect(wallet(ravi, 'Food')).toHaveCount(0);
   await ravi.getByRole('button', { name: 'Add Masala Tea' }).click();
-  if (isMobile) await ravi.getByRole('link', { name: /View cart/ }).click();
+  if (isMobile) await ravi.getByRole('link', { name: /View Cart/ }).click();
   await ravi.getByLabel('Deliver to').fill('Depot office, Aarey, second building behind the workshop');
   // The reply is lost here too. After a reload the cart is empty, so the same order isn't placed again.
   await loseReplies(ravi, '**/api/employee/orders');
@@ -256,7 +256,7 @@ test('the caterer cancels an order and the money comes back', async ({ cafe, isM
   await caterer.getByRole('button', { name: 'Cancel' }).click();
   await caterer.getByLabel('Reason').fill('The milk is finished');
   await cafe.look(caterer, 'caterer-cancel');
-  await caterer.getByRole('button', { name: 'Cancel order' }).click();
+  await caterer.getByRole('button', { name: 'Cancel Order' }).click();
   await expect(ravi.getByText('Cancelled by Metro Foods: The milk is finished')).toBeVisible();
   await expect(wallet(ravi, 'Tea')).toContainText('₹600');
   await cafe.look(ravi, 'employee-orders-cancelled');
@@ -265,22 +265,22 @@ test('the caterer cancels an order and the money comes back', async ({ cafe, isM
 test('the caterer collects the outstanding in two parts', async ({ cafe }) => {
   await caterer.goto('/caterer/dashboard');
   await cafe.look(caterer, 'caterer-dashboard');
-  await caterer.getByRole('button', { name: 'Mark as collected' }).click();
-  await caterer.getByLabel('Amount collected').fill('25');
+  await caterer.getByRole('button', { name: 'Mark as Collected' }).click();
+  await caterer.getByLabel('Amount Collected').fill('25');
   await expect(caterer.getByText('This is more than the ₹20 owed')).toBeVisible();
-  await caterer.getByLabel('Amount collected').fill('5');
+  await caterer.getByLabel('Amount Collected').fill('5');
   await cafe.look(caterer, 'caterer-collect');
   await caterer.getByRole('button', { name: 'Record ₹5 as collected' }).click();
   await expect(caterer.getByText('₹15').first()).toBeVisible();
-  await caterer.getByRole('button', { name: 'Mark as collected' }).click();
+  await caterer.getByRole('button', { name: 'Mark as Collected' }).click();
   await caterer.getByRole('button', { name: 'Record ₹15 as collected' }).click();
   await expect(caterer.getByText('Nothing to collect')).toBeVisible();
 
   await caterer.goto('/caterer/history');
-  await caterer.getByText('Outstanding collected').first().click();
+  await caterer.getByText('Outstanding Collected').first().click();
   await cafe.look(caterer, 'caterer-history');
   await asha.goto('/history');
-  await asha.getByText('Cabin order', { exact: false }).first().click();
+  await asha.getByText('Cabin Order', { exact: false }).first().click();
   await cafe.look(asha, 'employee-history');
 });
 
@@ -289,24 +289,24 @@ test('HR sees exactly what to pay, and every report agrees', async ({ cafe }) =>
   await hr.goto('/admin/reports');
   await expect(hr.getByText('MMRC owes Metro Foods')).toBeVisible();
   await expect(hr.getByText('₹1,090', { exact: true }).first()).toBeVisible();
-  await hr.getByRole('button', { name: /Check now/ }).click({ timeout: 2_000 }).catch(() => undefined); // shown once a check has run
+  await hr.getByRole('button', { name: /Check Now/ }).click({ timeout: 2_000 }).catch(() => undefined); // shown once a check has run
   await cafe.look(hr, 'hr-report-payable');
 
   const [file] = await Promise.all([hr.waitForEvent('download'), hr.getByRole('link', { name: 'Excel' }).click()]);
   const rows = (await readSheet(await file.path())).flat();
   expect(rows).toContain(1090);
 
-  for (const [tab, name] of [['Employee usage', 'usage'], ['Monthly summary', 'summary'], ['Outstanding', 'outstanding'], ['Transactions', 'transactions']] as const) {
+  for (const [tab, name] of [['Employee Usage', 'usage'], ['Monthly Summary', 'summary'], ['Outstanding', 'outstanding'], ['Transactions', 'transactions']] as const) {
     await hr.getByRole('tab', { name: tab }).click();
     await expect(hr.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
     await cafe.look(hr, `hr-report-${name}`);
   }
-  await hr.getByRole('tab', { name: 'Monthly summary' }).click();
-  await expect(hr.getByText('Totals agree', { exact: true }).locator('visible=true')).toBeVisible();
+  await hr.getByRole('tab', { name: 'Monthly Summary' }).click();
+  await expect(hr.getByText('Totals Agree', { exact: true }).locator('visible=true')).toBeVisible();
   await hr.getByRole('button', { name: 'January 2027' }).locator('visible=true').click();
   await expect(hr.getByRole('tab', { name: 'Transactions' })).toHaveAttribute('aria-selected', 'true');
 
-  await hr.getByRole('tab', { name: 'Caterer payable' }).click();
+  await hr.getByRole('tab', { name: 'Caterer Payable' }).click();
   await hr.getByRole('button', { name: '15 Jan 2027' }).locator('visible=true').click();
   await expect(hr.getByRole('tab', { name: 'Transactions' })).toHaveAttribute('aria-selected', 'true');
   await hr.goBack();
@@ -320,7 +320,7 @@ test('HR sees exactly what to pay, and every report agrees', async ({ cafe }) =>
 
 test('a balance that does not match its transactions is shown in red', async ({ cafe }) => {
   await cafe.db.pool.query(`UPDATE employee_accounts SET tea_paise = tea_paise + 500 WHERE employee_id = (SELECT id FROM users WHERE username = 'asha')`);
-  await hr.getByRole('button', { name: 'Check now' }).click();
+  await hr.getByRole('button', { name: 'Check Now' }).click();
   await expect(hr.getByRole('alert')).toContainText('1 balance does not match');
   await cafe.look(hr, 'hr-report-mismatch');
 });

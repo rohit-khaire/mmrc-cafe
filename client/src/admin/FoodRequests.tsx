@@ -10,7 +10,7 @@ import { showWhen } from '../ui/format.ts';
 import { useToast } from '../ui/toast.tsx';
 import { usePendingRequests } from './index.tsx';
 
-const KIND = { add: { text: 'New item', tone: 'teal' }, edit: { text: 'Change', tone: 'wait' }, remove: { text: 'Removal', tone: 'due' } } as const;
+const KIND = { add: { text: 'New Item', tone: 'teal' }, edit: { text: 'Change', tone: 'wait' }, remove: { text: 'Removal', tone: 'due' } } as const;
 
 export function FoodRequests() {
   const [tab, setTab] = useState<'pending' | 'decided'>('pending');
@@ -18,7 +18,7 @@ export function FoodRequests() {
   const decided = useQuery({ queryKey: ['menuRequests', 'decided'], queryFn: () => api<MenuRequest[]>('/admin/menu-requests?status=decided'), enabled: tab === 'decided' });
   return (
     <div className="mx-auto max-w-3xl">
-      <PageTitle title="Food requests" note="Items caterers want to add, change or remove" />
+      <PageTitle title="Food Requests" note="Items caterers want to add, change or remove" />
       <Choice label="Show" className="mb-5 max-w-sm" value={tab} onChange={(id) => setTab(id)} options={[{ id: 'pending', label: 'Waiting' }, { id: 'decided', label: 'Decided' }]} />
       <Loaded query={tab === 'pending' ? pending : decided}>
         {(requests) => (requests.length === 0

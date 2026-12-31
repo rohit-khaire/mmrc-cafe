@@ -35,7 +35,7 @@ export function Scan() {
 
   return (
     <div className="mx-auto max-w-md">
-      <PageTitle title="Scan & Pay" note="Point your camera at the QR code on the counter" />
+      <PageTitle title="Scan & Order" note="Point your camera at the QR code on the counter" />
       <div className={`relative aspect-square overflow-hidden rounded-3xl bg-ink ${state === 'no-camera' ? 'hidden' : ''}`}>
         <video ref={video} muted playsInline className="size-full object-cover" />
         {state === 'starting' && <div className="absolute inset-0 flex items-center justify-center [&_*]:text-white"><Loading label="Starting the camera" /></div>}

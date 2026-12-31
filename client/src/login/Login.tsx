@@ -92,8 +92,8 @@ export function Login() {
             <img src="/logo.png" alt="MMRC" className="size-16" />
             <p className="text-2xl font-extrabold tracking-tight">MMRC Café</p>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">Log in</h1>
-          <Choice label="Log in as" options={ROLES} value={role} onChange={(id) => setRole(id)} />
+          <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">Log In</h1>
+          <Choice label="Log In as" options={ROLES} value={role} onChange={(id) => setRole(id)} />
           {role === 'employee' && (
             <div className="space-y-3">
               <a
@@ -108,7 +108,7 @@ export function Login() {
                 className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-line bg-white px-4 font-semibold text-ink transition-colors hover:bg-ground aria-disabled:opacity-70"
               >
                 <MicrosoftIcon />
-                Sign in with Microsoft 365
+                Sign In with Microsoft 365
               </a>
               {msError && <Notice tone="due">{MS_ERRORS[msError] ?? MS_ERRORS.failed}</Notice>}
               <div className="flex items-center gap-3 text-xs font-semibold tracking-wide text-muted uppercase">
@@ -121,7 +121,7 @@ export function Login() {
           <Field label="Username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} error={error?.fields.username} required />
           <div className="relative">
             <Field label="Password" type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={error?.fields.password} required className="[&_input]:pr-12" />
-            <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute top-[26px] right-0 flex size-11 items-center justify-center text-muted hover:text-ink">
+            <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide Password' : 'Show Password'} className="absolute top-[26px] right-0 flex size-11 items-center justify-center text-muted hover:text-ink">
               {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
             </button>
           </div>
@@ -137,7 +137,7 @@ export function Login() {
             <Field label="Type the text shown above" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={8} value={captchaText} onChange={(e) => setCaptchaText(e.target.value)} error={error?.fields.captchaText} required />
           </div>
           {error && <Notice tone="due">{error.message}</Notice>}
-          <Button type="submit" busy={busy} wide className="min-h-12 text-base">Log in</Button>
+          <Button type="submit" busy={busy} wide className="min-h-12 text-base">Log In</Button>
           <p className="text-center text-sm text-muted">Forgot your password? Ask HR to reset it.</p>
         </form>
       </main>

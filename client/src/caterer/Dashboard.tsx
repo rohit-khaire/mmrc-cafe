@@ -17,7 +17,7 @@ export function Dashboard() {
   const [collecting, setCollecting] = useState<OutstandingRow | null>(null);
   return (
     <>
-      <PageTitle title="Dashboard" note="Money to collect from employees. MMRC does not pay this part." />
+      <PageTitle title="Collection from Employees" note="Money to collect from employees. MMRC does not pay this part." />
       <Loaded query={outstanding}>
         {(rows) => {
           const owing = rows.filter((row) => row.balancePaise > 0);
@@ -27,7 +27,7 @@ export function Dashboard() {
             <div className="space-y-5">
               <Card className="flex flex-wrap items-center justify-between gap-4 p-5 lg:p-6">
                 <div>
-                  <p className="font-semibold text-muted">To be collected</p>
+                  <p className="font-semibold text-muted">To Be Collected</p>
                   <p className="text-4xl font-extrabold tracking-tight">{formatINR(owing.reduce((sum, row) => sum + row.balancePaise, 0))}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
@@ -45,10 +45,10 @@ export function Dashboard() {
               </Card>
               {error && <Notice tone="due">{error.message}</Notice>}
               {owing.length === 0
-                ? <Empty icon={HandCoins} title="Nothing to collect">When a wallet runs out, what the employee owes you is listed here.</Empty>
+                ? <Empty icon={HandCoins} title="Nothing to collect">When an employee runs out of coupons, what the employee owes you is listed here.</Empty>
                 : (
                   <>
-                    <Field label="Find an employee" type="search" placeholder="Name, designation or department" value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-md" />
+                    <Field label="Find an Employee" type="search" placeholder="Name, designation or department" value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-md" />
                     {shown.length === 0 && <p className="text-muted">No one who owes money matches “{search}”.</p>}
                     {shown.length > 0 && (
                       <Card className="divide-y divide-line">
@@ -59,7 +59,7 @@ export function Dashboard() {
                               <p className="text-sm text-muted">{[row.employee.designation, row.employee.department].filter(Boolean).join(', ')}</p>
                             </div>
                             <p className="text-lg font-bold text-due">{formatINR(row.balancePaise)}</p>
-                            <Button kind="plain" onClick={() => setCollecting(row)} className="w-full sm:w-auto">Mark as collected</Button>
+                            <Button kind="plain" onClick={() => setCollecting(row)} className="w-full sm:w-auto">Mark as Collected</Button>
                           </div>
                         ))}
                       </Card>
@@ -101,15 +101,15 @@ function CollectDialog({ row, onClose }: { row: OutstandingRow; onClose(): void 
     onClose();
   };
   return (
-    <Dialog title="Mark as collected" onClose={onClose}>
+    <Dialog title="Mark as Collected" onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
         <p>{row.employee.name} owes you <b>{formatINR(row.balancePaise)}</b>. Record the money only after you have received it.</p>
         <Field
-          label="Amount collected" prefix="₹" inputMode="decimal" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)}
+          label="Amount Collected" prefix="₹" inputMode="decimal" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)}
           hint="Lower this if you received only a part" error={tooMuch ? `This is more than the ${formatINR(row.balancePaise)} owed` : amount === null ? 'Enter an amount such as 50' : undefined}
         />
         {error && <Notice tone="due">{error.message}</Notice>}
-        <Button type="submit" wide busy={busy} disabled={amount === null || tooMuch}>{amount && !tooMuch ? `Record ${formatINR(amount)} as collected` : 'Record as collected'}</Button>
+        <Button type="submit" wide busy={busy} disabled={amount === null || tooMuch}>{amount && !tooMuch ? `Record ${formatINR(amount)} as collected` : 'Record as Collected'}</Button>
       </form>
     </Dialog>
   );

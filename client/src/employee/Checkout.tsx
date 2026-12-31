@@ -46,7 +46,7 @@ function CatererCart({ menu, named }: { menu: EmployeeMenu; named: boolean }) {
 
   return (
     <Card className="p-5">
-      <h2 className="mb-3 text-lg font-bold">{named ? menu.catererName : 'Your cart'}</h2>
+      <h2 className="mb-3 text-lg font-bold">{named ? menu.catererName : 'Your Cart'}</h2>
       <ul className="divide-y divide-line">
         {available.map(({ item, quantity }) => (
           <li key={item.id} className="flex items-center gap-3 py-2.5">
@@ -81,7 +81,7 @@ export function CartPage() {
   const menus = useMenu();
   return (
     <div className="mx-auto max-w-lg">
-      <PageTitle title="Your cart"><Link to="/" className="flex min-h-11 items-center font-semibold text-teal-deep">Add more items</Link></PageTitle>
+      <PageTitle title="Your Cart"><Link to="/" className="flex min-h-11 items-center font-semibold text-teal-deep">Add More Items</Link></PageTitle>
       <Loaded query={menus}>
         {(data) => (data.length === 0 ? <Notice tone="wait">The café is closed right now, so orders can't be placed.</Notice> : <Checkout menus={data} />)}
       </Loaded>

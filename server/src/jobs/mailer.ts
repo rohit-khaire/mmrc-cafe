@@ -91,7 +91,7 @@ export async function queuePendingRequestReminders(deps: Deps): Promise<void> {
           '',
           `${request.caterer} sent you a food request on ${indiaDate.format(request.created_at)}${collectedBy}.`,
           'It is still pending. Please accept, decline, or modify it before 7:00 PM.',
-          `If you take no action, ${formatINR(total)} will be debited automatically at 7:00 PM on ${dueDate}.`,
+          `If you take no action, the request for ${formatINR(total)} will be auto-accepted at 7:00 PM on ${dueDate}. Payment will be processed automatically.`,
           '',
           ...items.map((item) => `  ${item.name} × ${item.quantity}: ${formatINR(item.quantity * item.unit_price_paise)}`),
           `  Total: ${formatINR(total)}`,

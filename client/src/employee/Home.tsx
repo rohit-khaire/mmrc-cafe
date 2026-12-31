@@ -17,10 +17,10 @@ export function Home() {
 
 const Closed = () => (
   <>
-    <PageTitle title="Today's menu" />
+    <PageTitle title="Today's Menu" />
     <Empty icon={Store} title="The café is not open yet">
       <p>Today's menu appears here as soon as the caterer opens the café. You can still pay at the counter.</p>
-      <Link to="/scan" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-deep px-4 font-semibold text-white hover:bg-teal-press"><ScanLine className="size-5" aria-hidden /> Scan & Pay</Link>
+      <Link to="/scan" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-teal-deep px-4 font-semibold text-white hover:bg-teal-press"><ScanLine className="size-5" aria-hidden /> Scan & Order</Link>
     </Empty>
   </>
 );
@@ -35,7 +35,7 @@ function Menus({ menus }: { menus: EmployeeMenu[] }) {
       <div className={`space-y-8 ${count > 0 ? 'pb-20 lg:pb-0' : ''}`}>
         {menus.map((menu) => (
           <section key={menu.catererId} aria-label={menu.catererName}>
-            <PageTitle title={menus.length > 1 ? menu.catererName : "Today's menu"} note={menus.length > 1 ? undefined : menu.catererName} />
+            <PageTitle title={menus.length > 1 ? menu.catererName : "Today's Menu"} note={menus.length > 1 ? undefined : menu.catererName} />
             <div className="space-y-7">
               {MEALS.map((meal) => {
                 const items = menu.items.filter((item) => item.meal === meal.id);
@@ -67,11 +67,11 @@ function Menus({ menus }: { menus: EmployeeMenu[] }) {
         ))}
       </div>
 
-      <aside aria-label="Your cart" className="sticky top-24 hidden lg:block"><Checkout menus={menus} /></aside>
+      <aside aria-label="Your Cart" className="sticky top-24 hidden lg:block"><Checkout menus={menus} /></aside>
       {count > 0 && (
         <Link to="/cart" className="animate-rise fixed inset-x-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-20 mx-auto flex min-h-13 max-w-md items-center gap-3 rounded-2xl bg-teal-deep px-4 font-bold text-white shadow-lg lg:hidden">
           <ShoppingBag className="size-5" aria-hidden /> {count} {count === 1 ? 'item' : 'items'} · {formatINR(total)}
-          <span className="ml-auto flex items-center">View cart <ChevronRight className="size-5" aria-hidden /></span>
+          <span className="ml-auto flex items-center">View Cart <ChevronRight className="size-5" aria-hidden /></span>
         </Link>
       )}
     </div>

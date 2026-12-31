@@ -38,23 +38,23 @@ function VendorForm({ row, close }: { row: CatererRow | null; close(saved: boole
     if (await run(() => api(row ? `${PATH}/${row.id}` : PATH, { method: row ? 'PATCH' : 'POST', body }))) close(true);
   };
   return (
-    <Dialog title={row ? `Edit ${row.businessName}` : 'Add vendor'} onClose={() => close(false)}>
+    <Dialog title={row ? `Edit ${row.businessName}` : 'Add Vendor'} onClose={() => close(false)}>
       <form onSubmit={submit} className="space-y-4" autoComplete="off">
-        <Field label="Business name" {...field('businessName')} maxLength={120} required />
+        <Field label="Business Name" {...field('businessName')} maxLength={120} required />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Contact person" {...field('contactPerson')} maxLength={120} />
+          <Field label="Contact Person" {...field('contactPerson')} maxLength={120} />
           <Field label="Phone" type="tel" {...field('phone')} maxLength={30} />
         </div>
         <Field label="Email" type="email" {...field('email')} maxLength={200} required />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Username" autoCapitalize="none" spellCheck={false} autoComplete="off" {...field('username')} maxLength={60} required />
           <Field
-            label={row ? 'New password (optional)' : 'Password'} type="text" autoComplete="new-password" spellCheck={false}
+            label={row ? 'New Password (optional)' : 'Password'} type="text" autoComplete="new-password" spellCheck={false}
             hint={row ? 'Leave empty to keep the current one' : 'At least 8 characters. Tell it to the vendor.'} {...field('password')} required={!row}
           />
         </div>
         {error && Object.keys(error.fields).length === 0 && <Notice tone="due">{error.message}</Notice>}
-        <Button type="submit" wide busy={busy} className="min-h-12">{row ? 'Save changes' : 'Add vendor'}</Button>
+        <Button type="submit" wide busy={busy} className="min-h-12">{row ? 'Save Changes' : 'Add Vendor'}</Button>
       </form>
     </Dialog>
   );

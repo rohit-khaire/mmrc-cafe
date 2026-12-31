@@ -12,7 +12,7 @@ export function Orders() {
   const orders = useQuery({ queryKey: ['orders'], queryFn: () => api<OrderView[]>('/employee/orders') });
   return (
     <div className="mx-auto max-w-2xl">
-      <PageTitle title="My orders" note="Orders delivered to your cabin" />
+      <PageTitle title="My Cabin Orders" note="Order deliverable to your cabin" />
       <Loaded query={orders}>
         {(data) => (data.length === 0
           ? <Empty icon={Truck} title="No orders yet">Order from today's menu and follow the delivery here.</Empty>

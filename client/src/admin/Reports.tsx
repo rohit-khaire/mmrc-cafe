@@ -10,10 +10,10 @@ import { showDate, showDateTime, showMonth } from '../ui/format.ts';
 import { MeetingsTable, OutstandingTable, PayableTable, SummaryTable, TransactionsTable, UsageTable } from './ReportTables.tsx';
 
 const REPORTS = [
-  { id: 'payable', label: 'Caterer payable' },
+  { id: 'payable', label: 'Caterer Payable' },
   { id: 'meetings', label: 'Meetings' },
-  { id: 'usage', label: 'Employee usage' },
-  { id: 'summary', label: 'Monthly summary' },
+  { id: 'usage', label: 'Employee Usage' },
+  { id: 'summary', label: 'Monthly Summary' },
   { id: 'outstanding', label: 'Outstanding' },
   { id: 'transactions', label: 'Transactions' },
 ] as const;
@@ -88,7 +88,7 @@ export function Reports() {
           onChange={(value) => (value === 'custom' ? set({ custom: '1', from, to }) : set({ custom: null, from: value, to: monthEnd(value) }))}
         >
           {months.map((month) => <option key={month} value={month}>{showMonth(month)}</option>)}
-          <option value="custom">Choose dates</option>
+          <option value="custom">Choose Dates</option>
         </Select>
         {custom && (
           <>
@@ -98,23 +98,23 @@ export function Reports() {
         )}
         {filters.includes('catererId') && (caterers.data?.length ?? 0) > 1 && (
           <Select label="Caterer" value={params.get('catererId') ?? ''} onChange={(value) => set({ catererId: value || null })} className="sm:w-52">
-            <option value="">All caterers</option>
+            <option value="">All Caterers</option>
             {caterers.data!.map((row) => <option key={row.id} value={row.id}>{row.businessName}{row.isActive ? '' : ' (deleted)'}</option>)}
           </Select>
         )}
         {report === 'transactions' && (
           <>
             <Select label="Type" value={params.get('type') ?? ''} onChange={(value) => set({ type: value || null })} className="sm:w-48">
-              <option value="">All types</option>
-              <option value="order">Cabin order</option><option value="counter">Scan & Pay</option><option value="request">Request accepted</option>
-              <option value="auto_debit">7 PM auto-debit</option><option value="refund">Refund</option><option value="collection">Outstanding collected</option>
-              <option value="allowance">Monthly credit</option><option value="lapse">Unused money lapsed</option>
+              <option value="">All Types</option>
+              <option value="order">Cabin Order</option><option value="counter">Scan & Pay</option><option value="request">Request Accepted</option>
+              <option value="auto_debit">7 PM Auto-Accept</option><option value="refund">Refund</option><option value="collection">Outstanding Collected</option>
+              <option value="allowance">Monthly Credit</option><option value="lapse">Unused Money Lapsed</option>
             </Select>
             <Select label="Category" value={params.get('category') ?? ''} onChange={(value) => set({ category: value || null })} className="sm:w-44">
               <option value="">Food and Tea</option><option value="food">Food</option><option value="tea">Tea</option>
             </Select>
             <Select label="Department" value={params.get('department') ?? ''} onChange={(value) => set({ department: value || null })} className="col-span-2 sm:w-48">
-              <option value="">All departments</option>
+              <option value="">All Departments</option>
               {departments.data?.map((name) => <option key={name}>{name}</option>)}
             </Select>
             <EmployeeFilter id={params.get('employeeId')} onChange={(id) => set({ employeeId: id })} />
@@ -155,7 +155,7 @@ function EmployeeFilter({ id, onChange }: { id: string | null; onChange(id: stri
   });
   return (
     <Select label="Employee / Meeting" value={id ?? ''} onChange={(value) => onChange(value || null)} className="col-span-2 sm:w-60">
-      <option value="">All accounts</option>
+      <option value="">All Accounts</option>
       {people.data?.map((row) => <option key={row.id} value={row.id}>{row.name}{'department' in row && row.department ? `, ${row.department}` : ' (Meeting)'}{row.isActive ? '' : ' (deleted)'}</option>)}
     </Select>
   );
@@ -174,7 +174,7 @@ function BalanceStatus() {
       <div className="no-print mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <span className="flex items-center gap-1.5 font-semibold text-food"><CircleCheck className="size-4.5" aria-hidden /> All {accountsChecked} accounts match their transactions</span>
         <span className="text-muted">Checked {showDateTime(ranAt)}</span>
-        <button type="button" onClick={again} disabled={busy} className="min-h-8 font-semibold text-teal-deep underline">{busy ? 'Checking' : 'Check now'}</button>
+        <button type="button" onClick={again} disabled={busy} className="min-h-8 font-semibold text-teal-deep underline">{busy ? 'Checking' : 'Check Now'}</button>
         {error && <span className="text-due">{error.message}</span>}
       </div>
     );
@@ -186,7 +186,7 @@ function BalanceStatus() {
       <ul className="my-3 list-disc pl-6">
         {details.slice(0, 10).map((row) => <li key={`${row.employeeId}-${row.account}`}>{row.name}, {row.account}: balance {formatINR(row.storedPaise)}, transactions {formatINR(row.ledgerPaise)}</li>)}
       </ul>
-      <Button kind="plain" busy={busy} onClick={again} className="no-print">Check again</Button>
+      <Button kind="plain" busy={busy} onClick={again} className="no-print">Check Again</Button>
     </Card>
   );
 }

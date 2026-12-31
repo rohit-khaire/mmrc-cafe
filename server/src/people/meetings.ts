@@ -10,7 +10,7 @@ const SELECT = `
 
 async function readMeeting(db: Db, id: number): Promise<MeetingRow> {
   const { rows } = await db.query<MeetingRow>(`${SELECT} WHERE u.id = $1 AND e.is_meeting`, [id]);
-  if (!rows[0]) throw notFound('Meeting account');
+  if (!rows[0]) throw notFound('Meeting Account');
   return rows[0];
 }
 

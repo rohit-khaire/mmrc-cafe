@@ -19,7 +19,7 @@ export function SendRequest() {
   const [person, setPerson] = useState<PersonSummary | null>(null);
   return (
     <>
-      <PageTitle title="Send request to employee" note="For food or tea collected by someone the employee sent" />
+      <PageTitle title="Send Request on Behalf of" note="For food or tea collected on behalf of the employee by a peon or staff member." />
       <div className="grid items-start gap-8 lg:grid-cols-[1fr_24rem]">
         {person ? <Bill person={person} onDone={() => setPerson(null)} /> : <FindEmployee onPick={setPerson} />}
         <SentRequests />
@@ -35,7 +35,7 @@ function FindEmployee({ onPick }: { onPick(person: PersonSummary): void }) {
     queryKey: ['people', q], queryFn: () => api<PersonSummary[]>(`/caterer/employees?q=${encodeURIComponent(q)}`), placeholderData: (old) => old,
   });
   return (
-    <section aria-label="Choose the employee">
+    <section aria-label="Choose the Employee">
       <Field label="Who is this for?" type="search" autoFocus placeholder="Name, designation or department" value={search} onChange={(e) => setSearch(e.target.value)} className="mb-3" />
       <Loaded query={people}>
         {(list) => (list.length === 0
@@ -113,7 +113,7 @@ function Bill({ person, onDone }: { person: PersonSummary; onDone(): void }) {
               })}
               {chosen.length > 0 && <AmountBlocks food={sum('food')} tea={sum('tea')} />}
               <Field
-                label="Peon name (who collected)"
+                label="Peon Name (who collected)"
                 placeholder="For example: Ramesh"
                 maxLength={120}
                 value={peonName}
@@ -122,10 +122,10 @@ function Bill({ person, onDone }: { person: PersonSummary; onDone(): void }) {
                 required
               />
               {error && Object.keys(error.fields).length === 0 && <Notice tone="due">{error.message}</Notice>}
-              <Button wide className="min-h-12 text-base" busy={busy} disabled={chosen.length === 0 || !peonName.trim()} onClick={send}>
-                <Send className="size-5" aria-hidden /> {chosen.length === 0 ? 'Add items to send a request' : !peonName.trim() ? 'Enter peon name to send request' : `Send request for ${formatINR(sum('food') + sum('tea'))}`}
+              <Button wide className="min-h-12 text-base wrap-anywhere" busy={busy} disabled={chosen.length === 0 || !peonName.trim()} onClick={send}>
+                <Send className="size-5" aria-hidden /> {chosen.length === 0 ? 'Add items to send a request' : !peonName.trim() ? 'Enter peon name to send request' : `Send Request on Behalf of ${person.name} – ${formatINR(sum('food') + sum('tea'))}`}
               </Button>
-              <p className="text-center text-sm text-muted">If {person.name} doesn't answer, it is debited automatically at 7 PM {deadline}.</p>
+              <p className="text-center text-sm text-muted">If {person.name} doesn't answer, the request is auto-accepted at 7 PM {deadline}.</p>
             </div>
           );
         }}
@@ -135,7 +135,7 @@ function Bill({ person, onDone }: { person: PersonSummary; onDone(): void }) {
 }
 
 const STATUS: Record<RequestStatus, { text: string; tone: 'wait' | 'food' | 'due' | 'plain' }> = {
-  pending: { text: 'Waiting', tone: 'wait' }, accepted: { text: 'Accepted', tone: 'food' }, auto_debited: { text: 'Auto-debited', tone: 'food' },
+  pending: { text: 'Waiting', tone: 'wait' }, accepted: { text: 'Accepted', tone: 'food' }, auto_debited: { text: 'Auto-Accepted', tone: 'food' },
   declined: { text: 'Declined', tone: 'due' }, withdrawn: { text: 'Withdrawn', tone: 'plain' },
 };
 
@@ -144,8 +144,8 @@ function SentRequests() {
   const client = useQueryClient();
   const [withdrawing, setWithdrawing] = useState<RequestView | null>(null);
   return (
-    <section aria-label="Sent requests">
-      <h2 className="mb-2.5 text-lg font-bold">Sent requests</h2>
+    <section aria-label="Sent Requests">
+      <h2 className="mb-2.5 text-lg font-bold">Sent Requests</h2>
       <Loaded query={requests}>
         {(list) => (list.length === 0
           ? <p className="text-muted">Requests you send, and the answers, are listed here.</p>

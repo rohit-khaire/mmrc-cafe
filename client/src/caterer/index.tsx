@@ -22,11 +22,11 @@ export default function CatererPages() {
         element={(
           <AppShell nav={[
             { to: '/caterer', label: 'Notifications', short: 'Orders', icon: ClipboardList, badge: data?.length },
-            { to: '/caterer/today', label: "Today's menu", short: 'Today', icon: UtensilsCrossed },
-            { to: '/caterer/request', label: 'Send request', short: 'Request', icon: Send },
-            { to: '/caterer/dashboard', label: 'Dashboard', short: 'Collect', icon: ChartNoAxesColumn },
+            { to: '/caterer/today', label: "Today's Menu", short: 'Today', icon: UtensilsCrossed },
+            { to: '/caterer/request', label: 'Send Request on Behalf of', short: 'Request', icon: Send },
+            { to: '/caterer/dashboard', label: 'Collection from Employees', short: 'Collect', icon: ChartNoAxesColumn },
             { to: '/caterer/history', label: 'History', icon: History },
-            { to: '/caterer/menu', label: 'Change menu', icon: BookOpenText },
+            { to: '/caterer/menu', label: 'Master Menu', icon: BookOpenText },
             { to: '/caterer/qr', label: 'My QR', icon: QrCode },
           ]}
           />

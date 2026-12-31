@@ -17,7 +17,7 @@ export function Wallet() {
   return (
     <>
       <PageTitle
-        title="Monthly wallet allowance"
+        title="Monthly Coupon Allowance"
         note="Changes take effect from the 1st of next month. Current month credits are never affected."
       />
       <Loaded query={query}>
@@ -108,7 +108,7 @@ function WalletEditor({ settings }: { settings: AllowanceSettings }) {
       </div>
 
       <Card className="p-5 lg:p-6">
-        <h2 className="mb-1 text-lg font-bold">Change monthly wallet allowance</h2>
+        <h2 className="mb-1 text-lg font-bold">Change Monthly Coupon Allowance</h2>
         <p className="mb-4 text-sm text-muted">
           Enter the new Food and Tea amounts. These amounts will be credited to employees from <b>{nextLabel}</b> onwards.
         </p>
@@ -116,7 +116,7 @@ function WalletEditor({ settings }: { settings: AllowanceSettings }) {
         <form onSubmit={submit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
-              label="New Food amount"
+              label="New Food Amount"
               prefix="₹"
               inputMode="decimal"
               value={foodInput}
@@ -128,7 +128,7 @@ function WalletEditor({ settings }: { settings: AllowanceSettings }) {
               required
             />
             <Field
-              label="New Tea amount"
+              label="New Tea Amount"
               prefix="₹"
               inputMode="decimal"
               value={teaInput}
@@ -143,7 +143,7 @@ function WalletEditor({ settings }: { settings: AllowanceSettings }) {
 
           <div className="rounded-xl border border-line bg-ground px-4 py-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="text-sm font-semibold text-muted">New total (non-Sodexo)</span>
+              <span className="text-sm font-semibold text-muted">New Total (non-Sodexo)</span>
               <span className="text-2xl font-extrabold tracking-tight text-ink">
                 {validPreview ? formatINR(foodPaise! + teaPaise!) : '—'}
               </span>

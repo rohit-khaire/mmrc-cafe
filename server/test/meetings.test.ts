@@ -54,7 +54,7 @@ test('meeting accounts support CRUD, require email, and do not mix into employee
   expect((await hr.get('/admin/meetings')).body.total).toBe(1);
 });
 
-test('meeting accounts get no wallet credits, spend as Payable by MMRC, and appear in Caterer payable & Meetings reports', async () => {
+test('meeting accounts get no wallet credits, spend as Payable by MMRC, and appear in Caterer Payable & Meetings reports', async () => {
   const { body: created } = await hr.post('/admin/meetings', meetingInput).expect(200);
   const meeting = await t.as(created.id);
   const empId = await makeEmployee(t.db.pool, { email: 'asha@example.com' });
@@ -88,7 +88,7 @@ test('meeting accounts get no wallet credits, spend as Payable by MMRC, and appe
     foodPaise: 15000, teaPaise: 5000, agreedOutstandingPaise: 0, clientKey: randomUUID(),
   }).expect(200);
 
-  // Caterer sends a request to the meeting account; 5 PM reminder + 7 PM auto-debit fire with email.
+  // Caterer sends a request to the meeting account; 5 PM reminder + 7 PM auto-accept fire with email.
   await caterer.post('/caterer/requests', {
     employeeId: created.id,
     peonName: 'Ramesh',

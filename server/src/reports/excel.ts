@@ -22,8 +22,8 @@ const words = (value: string | null): Cell => (value ? { type: String, value } :
 const sum = <T>(rows: T[], pick: (row: T) => number) => rupees(rows.reduce((n, row) => n + pick(row), 0));
 
 export const TYPE_NAMES: Record<TxnType, string> = {
-  allowance: 'Monthly credit', lapse: 'Unused money lapsed', order: 'Cabin order', counter: 'Scan & Pay', request: 'Request accepted',
-  auto_debit: '7 PM auto-debit', refund: 'Refund', collection: 'Outstanding collected',
+  allowance: 'Monthly Credit', lapse: 'Unused Money Lapsed', order: 'Cabin Order', counter: 'Scan & Pay', request: 'Request Accepted',
+  auto_debit: '7 PM Auto-Accept', refund: 'Refund', collection: 'Outstanding Collected',
 };
 const timeText = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 const MAX_ROWS = 50_000;
@@ -36,7 +36,7 @@ const tables: Record<ReportName, (db: Db, query: Period & Partial<TransactionsFi
     const days = report.caterers.flatMap((caterer) => caterer.days.map((day) => ({ ...day, name: caterer.catererName })));
     return {
       title: 'Amount MMRC owes to caterers (includes Meetings)',
-      columns: [text('Caterer', 28), text('Date', 14), amount('Food (₹)'), amount('Tea (₹)'), amount('Refunds (₹)'), amount('Meetings (₹)'), amount('Payable by MMRC (₹)', 22), amount('Paid by employees (₹)', 24)],
+      columns: [text('Caterer', 28), text('Date', 14), amount('Food (₹)'), amount('Tea (₹)'), amount('Refunds (₹)'), amount('Meetings (₹)'), amount('Payable by MMRC (₹)', 22), amount('Paid by Employees (₹)', 24)],
       rows: days.map((day) => [
         words(day.name), words(day.date), rupees(day.foodPaise), rupees(day.teaPaise), rupees(day.refundPaise), rupees(day.meetingPaise), rupees(day.payablePaise), rupees(day.outstandingPaise),
       ]),
@@ -49,9 +49,9 @@ const tables: Record<ReportName, (db: Db, query: Period & Partial<TransactionsFi
   async meetings(db, query) {
     const rows = await meetingsReport(db, query);
     return {
-      title: 'Meeting accounts (Payable by MMRC)',
+      title: 'Meeting Accounts (Payable by MMRC)',
       columns: [
-        text('Meeting account', 28), text('Caterer', 28), text('Orders', 10),
+        text('Meeting Account', 28), text('Caterer', 28), text('Orders', 10),
         amount('Food (₹)'), amount('Tea (₹)'), amount('Refunds (₹)'), amount('Payable by MMRC (₹)', 22),
       ],
       rows: rows.map((row) => [
@@ -67,11 +67,11 @@ const tables: Record<ReportName, (db: Db, query: Period & Partial<TransactionsFi
   async usage(db, query) {
     const rows = await usageReport(db, query);
     return {
-      title: 'Employee usage',
+      title: 'Employee Usage',
       columns: [
         text('Employee', 28), text('Employee ID', 14), text('Designation'), text('Department'), text('Sodexo', 10),
-        amount('Credited (₹)'), amount('Food used (₹)'), amount('Tea used (₹)'), amount('Lapsed (₹)'),
-        amount('Payable by MMRC (₹)', 22), amount('Payable by Employee (Outstanding) (₹)', 34),
+        amount('Credited (₹)'), amount('Food (₹)'), amount('Tea (₹)'), amount('Lapsed (₹)'),
+        amount('Payable by MMRC (₹)', 22), amount('Payable to Caterer by the Employee (Outstanding Added) (₹)', 62),
       ],
       rows: rows.map((row) => [
         words(row.employee.name), words(row.employeeCode), words(row.employee.designation), words(row.employee.department), row.isSodexo ? 'Yes' : 'No',
@@ -87,8 +87,8 @@ const tables: Record<ReportName, (db: Db, query: Period & Partial<TransactionsFi
   async summary(db, query) {
     const rows = await summaryReport(db, query);
     return {
-      title: 'Monthly summary',
-      columns: [text('Month', 14), amount('Credited (₹)'), amount('Consumed (₹)'), amount('Lapsed (₹)'), amount('Meeting spendings (₹)', 22), amount('Still in wallets (₹)', 20), text('Totals agree', 14)],
+      title: 'Monthly Summary',
+      columns: [text('Month', 14), amount('Credited (₹)'), amount('Consumed (₹)'), amount('Lapsed (₹)'), amount('Meeting Spendings (₹)', 22), amount('Remaining Coupons (₹)', 20), text('Totals Agree', 14)],
       rows: rows.map((row) => [
         words(row.month.slice(0, 7)), rupees(row.creditedPaise), rupees(row.consumedPaise), rupees(row.lapsedPaise), rupees(row.meetingPaise), rupees(row.inWalletsPaise), row.balanced ? 'Yes' : 'NO',
       ]),
@@ -99,7 +99,7 @@ const tables: Record<ReportName, (db: Db, query: Period & Partial<TransactionsFi
     return {
       title: 'Outstanding (paid by employees, not by MMRC)',
       columns: [
-        text('Employee', 28), text('Designation'), text('Department'), text('Caterer', 28), amount('Added (₹)'), amount('Collected (₹)'), amount('Owed now (₹)'),
+        text('Employee', 28), text('Designation'), text('Department'), text('Caterer', 28), amount('Outstanding (₹)'), amount('Collected (₹)'), amount('Balance Payable (₹)'),
       ],
       rows: rows.map((row) => [
         words(row.employee.name), words(row.employee.designation), words(row.employee.department), words(row.catererName),
@@ -115,7 +115,7 @@ const tables: Record<ReportName, (db: Db, query: Period & Partial<TransactionsFi
       title: 'Transactions',
       columns: [
         text('No.', 10), text('Date', 14), text('Recorded at', 24), text('Type'), text('Employee / Meeting', 28), text('Department'), text('Caterer', 28), text('Items', 36),
-        amount('Food wallet (₹)'), amount('Tea wallet (₹)'), amount('Meeting (₹)'), amount('Outstanding (₹)'), amount('Collected (₹)'), text('Note', 30),
+        amount('Food Coupons (₹)'), amount('Tea Coupons (₹)'), amount('Meeting (₹)'), amount('Outstanding (₹)'), amount('Collected (₹)'), text('Note', 30),
       ],
       rows: rows.map((row) => [
         row.id, words(row.businessDate), words(timeText.format(new Date(row.at))), TYPE_NAMES[row.type], words(row.employee.name), words(row.employee.department),

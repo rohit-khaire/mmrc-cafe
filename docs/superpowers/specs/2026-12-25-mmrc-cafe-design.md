@@ -31,7 +31,7 @@ The HR reports are the most important output. Everything else exists to make tho
 
 - A report total that doesn't match the transactions behind it.
 - A double charge, a double refill, or a missed 7 PM debit.
-- An employee being charged outstanding without having seen the amount, except in the 7 PM auto-debit.
+- An employee being charged outstanding without having seen the amount, except in the 7 PM auto-accept.
 
 ## 2. Approaches considered
 
@@ -107,7 +107,7 @@ Outstanding is shown separately and is never part of this figure.
 ### Super Admin (HR)
 
 - **Employees:** add, view, edit, delete. Fields: name, employee ID (optional), designation, department, email (optional), username, password, Sodexo tick box.
-  - The email is needed only for the auto-debit mail. Without one, the employee sees the notice only in the app.
+  - The email is needed only for the auto-accept mail. Without one, the employee sees the notice only in the app.
 - **Vendors:** add, view, edit, delete. Fields: business name, contact person, phone, email, username, password.
 - **Food requests:** approve or reject a caterer's new items, edits and removals. Rejecting asks for a reason.
 - **Reports:** see section 6.
@@ -119,7 +119,7 @@ Deleting an employee or vendor deactivates them, because their transactions must
 - **Home:** today's menu under Breakfast, Lunch, Evening Snacks and Tea (all day). Balances sit at the top right: Food in green, Tea in brown, and Outstanding. Sodexo employees don't see the Food wallet.
 - **Cart and Pay:** plus and minus buttons, automatic Food/Tea split, and a "Deliver to" box filled in from the last order. **(my call:** without it, the caterer doesn't know which cabin to go to**)**
 - **Order tracking:** Placed → Out for delivery → Delivered, or Cancelled with the reason.
-- **Notifications:** peon requests to accept, modify or decline, plus auto-debit notices.
+- **Notifications:** peon requests to accept, modify or decline, plus auto-accept notices.
 - **Scan & Pay** and **History**.
 
 ### Caterer
@@ -252,14 +252,14 @@ Money is stored as whole paise in integer columns, so there are no rounding erro
 ### Needed from MMRC before real use
 
 1. A server and an HTTPS web address that employees' phones can reach. The printed QR contains this address, so it must be final before printing.
-2. Mail server details for the auto-debit emails. Until then, emails are only recorded, not sent.
+2. Mail server details for the auto-accept emails. Until then, emails are only recorded, not sent.
 3. The employee list and the caterer's details.
 4. A place to keep daily database backups. I'll include the backup and restore scripts.
 
 ## 9. How we'll know it works
 
 - **Money rules:** automated tests against a real PostgreSQL database for every rule in section 3, including month change, refunds across months and Sodexo.
-- **Concurrency:** many simultaneous payments by one employee never overspend, and repeated taps charge once. Accept against auto-debit, and collection against a new purchase, both end correctly.
+- **Concurrency:** many simultaneous payments by one employee never overspend, and repeated taps charge once. Accept against auto-accept, and collection against a new purchase, both end correctly.
 - **Load:** 50 payments a second for one minute with no failures, 95% finishing within one second, and every balance matching its ledger afterwards.
 - **Missed jobs:** the server is stopped across 7 PM and across midnight on the 1st, then restarted. Each debit and refill happens exactly once.
 - **Access:** every API route is tried without a login, with the wrong role and with another employee's data.
