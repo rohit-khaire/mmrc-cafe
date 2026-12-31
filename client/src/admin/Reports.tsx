@@ -1,17 +1,17 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CircleCheck, Download, Printer, TriangleAlert } from 'lucide-react';
 import { useSearchParams } from 'react-router';
-import { formatINR, istDate, istMonth, monthEnd, type BalanceCheck, type CatererRow, type EmployeeRow, type Page } from '@mmrc/shared';
+import { formatINR, istDate, istMonth, monthEnd, type BalanceCheck, type CatererRow, type EmployeeRow, type MeetingRow, type Page } from '@mmrc/shared';
 import { api, post } from '../api.ts';
 import { Button, Field, Select } from '../ui/controls.tsx';
 import { useAction } from '../ui/dialog.tsx';
 import { Card, PageTitle } from '../ui/display.tsx';
 import { showDate, showDateTime, showMonth } from '../ui/format.ts';
-import { MeetingTable, OutstandingTable, PayableTable, SummaryTable, TransactionsTable, UsageTable } from './ReportTables.tsx';
+import { MeetingsTable, OutstandingTable, PayableTable, SummaryTable, TransactionsTable, UsageTable } from './ReportTables.tsx';
 
 const REPORTS = [
   { id: 'payable', label: 'Caterer payable' },
-  { id: 'meetings', label: 'Meeting refreshments' },
+  { id: 'meetings', label: 'Meetings' },
   { id: 'usage', label: 'Employee usage' },
   { id: 'summary', label: 'Monthly summary' },
   { id: 'outstanding', label: 'Outstanding' },
@@ -123,7 +123,7 @@ export function Reports() {
       </div>
 
       {valid && report === 'payable' && <PayableTable query={query.toString()} drill={drill} />}
-      {valid && report === 'meetings' && <MeetingTable query={query.toString()} drill={drill} />}
+      {valid && report === 'meetings' && <MeetingsTable query={query.toString()} drill={drill} />}
       {valid && report === 'usage' && <UsageTable query={query.toString()} drill={drill} />}
       {valid && report === 'summary' && <SummaryTable query={query.toString()} drill={drill} />}
       {valid && report === 'outstanding' && <OutstandingTable query={query.toString()} drill={drill} />}
@@ -139,22 +139,24 @@ function EmployeeFilter({ id, onChange }: { id: string | null; onChange(id: stri
   const people = useQuery({
     queryKey: ['/admin/employees', 'filter'], refetchInterval: false, placeholderData: keepPreviousData,
     queryFn: async () => {
-      const load = (status: string, page: number) => api<Page<EmployeeRow>>(`/admin/employees?status=${status}&page=${page}`);
-      const all: EmployeeRow[] = [];
-      for (const status of ['active', 'inactive']) {
-        for (let page = 1; ; page += 1) {
-          const { rows, total } = await load(status, page);
-          all.push(...rows);
-          if (rows.length === 0 || page * 50 >= total) break;
+      const load = (path: string, status: string, page: number) => api<Page<{ id: number; name: string; department?: string; isActive: boolean }>>(`${path}?status=${status}&page=${page}`);
+      const all: (EmployeeRow | (MeetingRow & { department?: string }))[] = [];
+      for (const path of ['/admin/employees', '/admin/meetings']) {
+        for (const status of ['active', 'inactive']) {
+          for (let page = 1; ; page += 1) {
+            const { rows, total } = await load(path, status, page);
+            all.push(...(rows as (EmployeeRow | MeetingRow)[]));
+            if (rows.length === 0 || page * 50 >= total) break;
+          }
         }
       }
       return all;
     },
   });
   return (
-    <Select label="Employee" value={id ?? ''} onChange={(value) => onChange(value || null)} className="col-span-2 sm:w-60">
-      <option value="">All employees</option>
-      {people.data?.map((row) => <option key={row.id} value={row.id}>{row.name}{row.department && `, ${row.department}`}{row.isActive ? '' : ' (deleted)'}</option>)}
+    <Select label="Employee / Meeting" value={id ?? ''} onChange={(value) => onChange(value || null)} className="col-span-2 sm:w-60">
+      <option value="">All accounts</option>
+      {people.data?.map((row) => <option key={row.id} value={row.id}>{row.name}{'department' in row && row.department ? `, ${row.department}` : ' (Meeting)'}{row.isActive ? '' : ' (deleted)'}</option>)}
     </Select>
   );
 }

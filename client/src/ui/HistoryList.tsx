@@ -17,8 +17,9 @@ export const TYPES: Record<TxnType, { label: string; icon: LucideIcon }> = {
   collection: { label: 'Outstanding collected', icon: Banknote },
 };
 
-/** Signed total of a transaction, as the employee sees it: below zero means spent. */
-const total = (row: HistoryRow) => row.foodPaise + row.teaPaise - row.outstandingFoodPaise - row.outstandingTeaPaise;
+/** Signed total of a transaction, as the employee/meeting account sees it: below zero means spent. */
+const total = (row: HistoryRow) =>
+  row.foodPaise + row.teaPaise - row.outstandingFoodPaise - row.outstandingTeaPaise - row.meetingFoodPaise - row.meetingTeaPaise;
 
 export function HistoryList({ path, view }: { path: string; view: 'employee' | 'caterer' }) {
   const query = useInfiniteQuery({
@@ -54,8 +55,9 @@ export function HistoryList({ path, view }: { path: string; view: 'employee' | '
 function Row({ row, view }: { row: HistoryRow; view: 'employee' | 'caterer' }) {
   const { label, icon: Icon } = TYPES[row.type];
   const owed = row.outstandingFoodPaise + row.outstandingTeaPaise;
-  const food = row.foodPaise - row.outstandingFoodPaise;
-  const tea = row.teaPaise - row.outstandingTeaPaise;
+  const meeting = row.meetingFoodPaise + row.meetingTeaPaise;
+  const food = row.foodPaise - row.outstandingFoodPaise - row.meetingFoodPaise;
+  const tea = row.teaPaise - row.outstandingTeaPaise - row.meetingTeaPaise;
   // The caterer receives what the employee spends, so the sign is the other way round.
   const amount = row.type === 'collection' ? row.collectedPaise : view === 'caterer' ? -total(row) : total(row);
   const person = [row.employee.designation, row.employee.department].filter(Boolean).join(', ');
@@ -72,20 +74,20 @@ function Row({ row, view }: { row: HistoryRow; view: 'employee' | 'caterer' }) {
           <span className="flex gap-1">
             {food !== 0 && <Badge tone="food">Food</Badge>}
             {tea !== 0 && <Badge tone="tea">Tea</Badge>}
-            {owed > 0 && (row.isMeeting ? <Badge>MMRC pays</Badge> : <Badge tone="due">Outstanding</Badge>)}
+            {meeting !== 0 && <Badge tone="teal">Meeting</Badge>}
+            {owed > 0 && <Badge tone="due">Outstanding</Badge>}
           </span>
         </span>
       </summary>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 bg-ground/60 px-4 py-3 pl-17 text-sm [&_dt]:text-muted">
         <dt>Transaction</dt><dd>{row.id}{row.orderId ? `, order ${row.orderId}` : ''}</dd>
         <dt>Time</dt><dd>{showDateTime(row.at)}</dd>
-        {view === 'caterer' && person && <><dt>Employee</dt><dd>{person}</dd></>}
+        {view === 'caterer' && person && <><dt>{row.employee.isMeeting ? 'Account' : 'Employee'}</dt><dd>{person}</dd></>}
         {row.items && <><dt>Items</dt><dd>{row.items}</dd></>}
-        {view === 'employee' && row.peonName && <><dt>Peon</dt><dd className="break-words">{row.peonName}</dd></>}
         {food !== 0 && <><dt>Food</dt><dd>{formatINR(Math.abs(food))}</dd></>}
         {tea !== 0 && <><dt>Tea</dt><dd>{formatINR(Math.abs(tea))}</dd></>}
-        {row.meetingName && <><dt>Meeting</dt><dd className="break-words">{row.meetingName}</dd></>}
-        {owed !== 0 && <><dt>{row.isMeeting ? (owed > 0 ? 'Paid by MMRC' : 'Taken off MMRC’s bill') : owed > 0 ? 'Added to outstanding' : 'Taken off outstanding'}</dt><dd>{formatINR(Math.abs(owed))}</dd></>}
+        {meeting !== 0 && <><dt>Payable by MMRC</dt><dd>{formatINR(Math.abs(meeting))}</dd></>}
+        {owed !== 0 && <><dt>{owed > 0 ? 'Added to outstanding' : 'Taken off outstanding'}</dt><dd>{formatINR(Math.abs(owed))}</dd></>}
         {row.note && <><dt>Note</dt><dd>{row.note}</dd></>}
       </dl>
     </details>

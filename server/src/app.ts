@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from 'express';
 import helmet from 'helmet';
 import type { ApiError } from '@mmrc/shared';
-import { microsoftRoutes } from './auth/microsoftRoutes.ts';
+import { microsoftAuthRoutes } from './auth/microsoft.ts';
 import { authRoutes, readToken } from './auth/routes.ts';
 import { readSession } from './auth/sessions.ts';
 import type { Deps } from './deps.ts';
@@ -18,13 +18,14 @@ import { orderRoutes } from './orders/orders.ts';
 import { paymentRequestRoutes } from './orders/paymentRequests.ts';
 import { catererRoutes } from './people/caterers.ts';
 import { employeeRoutes } from './people/employees.ts';
-import { pushRoutes } from './push.ts';
+import { meetingRoutes } from './people/meetings.ts';
 import { reportRoutes } from './reports/routes.ts';
 
 export const routes: Route[] = [
   ...authRoutes,
-  ...microsoftRoutes,
+  ...microsoftAuthRoutes,
   ...employeeRoutes,
+  ...meetingRoutes,
   ...catererRoutes,
   ...allowanceRoutes,
   ...masterMenuRoutes,
@@ -34,7 +35,6 @@ export const routes: Route[] = [
   ...paymentRequestRoutes,
   ...reportRoutes,
   ...eventRoutes,
-  ...pushRoutes,
   {
     // For MMRC's monitoring and for Docker. It fails when the database can't be reached.
     method: 'get', path: '/health', access: 'public',
@@ -107,7 +107,8 @@ export function createApp(deps: Deps): Express {
       const user = token ? await readSession(deps.pool, token, now, req.get('X-Idle') === '1') : null;
       if (route.access !== 'public') {
         if (!user) throw new AppError(401, 'SIGNED_OUT', 'Please log in to continue.');
-        if (route.access !== 'signed_in' && route.access !== user.role) {
+        const allowed = Array.isArray(route.access) ? route.access : [route.access];
+        if (route.access !== 'signed_in' && !allowed.includes(user.role)) {
           throw new AppError(403, 'NOT_ALLOWED', 'Your login does not have access to this.');
         }
       }

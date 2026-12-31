@@ -25,56 +25,6 @@ Open http://localhost:5173 and log in as **Super Admin** with `admin` / `admin`.
 
 Phones open the camera only on an https address or on `localhost`, so Scan & Pay needs the real server to be tried on a phone.
 
-## Microsoft 365 sign-in
-
-Employees and HR press **Sign in with Microsoft**. Username and password stay as the second option. Caterers are outside vendors, so they use only those.
-
-### Show the demo (no Microsoft settings needed)
-
-```
-npm install
-npm run db:up
-npm run demo
-```
-
-Open http://localhost:5173, then:
-
-1. Choose **Super Admin**, **Use username and password instead**, and log in with `admin` / `admin`.
-2. Add an employee with an email. To show HR's sign-in too, add your email in the account window.
-3. Log out, choose **Employee**, press **Sign in with Microsoft** and pick the employee.
-
-The demo page stands in for Microsoft and asks for **no password**. It works only on this computer and must never be used for real.
-
-### What to ask MMRC IT for
-
-Send them this:
-
-> Please register an app in Microsoft Entra ID for "MMRC Café".
-> 1. App registrations, New registration. Supported accounts: **this organizational directory only** (single tenant).
-> 2. Redirect URI, platform **Web**: `https://<cafe address>/api/auth/microsoft/callback`
-> 3. Certificates & secrets, New client secret.
-> 4. Token configuration, add the optional claim `email` to the ID token.
-> 5. The app only signs people in (`openid`, `profile`, `email`). If users are not allowed to consent themselves, please grant admin consent.
->
-> Then send us, securely: the **Directory (tenant) ID**, the **Application (client) ID**, the **client secret value** and the date it expires.
-
-### Switch on the real sign-in
-
-Put the three values in `.env` as `MS_TENANT_ID`, `MS_CLIENT_ID` and `MS_CLIENT_SECRET`, then start the app again. The redirect URI must be exactly `PUBLIC_URL` followed by `/api/auth/microsoft/callback`.
-
-To try it on your computer first, ask IT to also add `http://localhost:5173/api/auth/microsoft/callback`, set `PUBLIC_URL=http://localhost:5173` in `.env`, and run `npm run dev`.
-
-Microsoft has rules for how its sign-in button looks. To add their logo, download it from Microsoft's branding guidelines.
-
-### How people are matched
-
-- The email on the record in the café must be the person's Microsoft sign-in name or email address.
-- The first sign-in links the two. Changing the email on a record removes the link and signs that person out.
-- HR chooses **Super Admin** before pressing the button, after adding the email to that account.
-- If someone's Microsoft account was deleted and made again, change their email, save, and change it back.
-- Disabling someone in Microsoft 365 does not end a café login that is already open (employees stay in for 30 days). Delete them under Employees too.
-- The client secret expires, in 24 months at most. Note the date and ask IT for a new one before then, or the button stops working. Passwords keep working.
-
 ## Run it for real
 
 You need a server with Docker, an https address that employees' phones can reach, and a reverse proxy that provides the https.
@@ -97,23 +47,10 @@ You need a server with Docker, an https address that employees' phones can reach
 
 Run only one copy of the app. A second one would not send live updates to people connected to the first. The money would still be right.
 
-### Installing as an app
-
-The website can be installed on phones and computers. It needs the https address.
-
-- Android (Chrome): menu, then **Install app** or **Add to Home screen**.
-- iPhone (Safari): Share, then **Add to Home Screen**.
-- Laptop (Chrome or Edge): the install icon in the address bar.
-
-Without a connection, opening the app shows an offline page. Balances, orders and payments are never stored on the device, so nothing can be ordered or paid offline. On iPhone, the installed app has its own login, separate from Safari.
-
-The files are in `client/public` (`manifest.webmanifest`, `sw.js`, `offline.html`, `icons`). If you change `offline.html`, change the cache number in `sw.js` too.
-
 ### Before going live
 
 - [ ] Log in as `admin` and change the password. The site reminds you until you do.
 - [ ] `PUBLIC_URL` is the final https address. **It is printed inside the QR code**, so changing it later means printing again.
-- [ ] Microsoft 365 sign-in is set up and tried with a real account, on a laptop, a phone browser and the installed app (see above).
 - [ ] `SMTP_URL` is set. Without it, employees don't get email reminders or the email about 7 PM auto-debits, though the debit still happens.
 - [ ] `BACKUP_FOLDER` is on another disk or a network folder, and a backup has been restored once as a trial (see below).
 - [ ] Employees are added with their email and the Sodexo tick box checked with care. A change to Sodexo takes effect from next month.
@@ -165,11 +102,7 @@ A stored balance differs from its transactions. This should never happen, and it
 - Payments for one employee wait for each other, so two at the same moment can't spend the same money.
 - Each payment carries a one-time key, so a double tap or a lost connection never charges twice. If someone leaves the page before the answer arrives, the website tells them about that payment before it lets them pay again.
 - Amounts are whole paise, and days and months follow Indian time.
-- On the 1st, unused money lapses and the new month's money is credited. HR can change the amounts from a future month (Employees, Monthly amounts). If the server was off at that moment, or at 7 PM, it catches up when it starts.
-
-## Meeting refreshment accounts
-
-HR ticks **Meeting refreshment account** when adding it. It gets no wallet money, every order needs a meeting name, and MMRC pays. The charges are part of **Caterer payable** and listed under **Meeting refreshments**. Caterers never collect them. The tick can't be changed later.
+- On the 1st, unused money lapses and the new month's money is credited. If the server was off at that moment, or at 7 PM, it catches up when it starts.
 
 ## Working on the code
 

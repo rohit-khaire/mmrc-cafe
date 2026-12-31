@@ -13,7 +13,7 @@ test.beforeAll(async ({ cafe, browser }) => {
 
 const dialog = (page: Page) => page.getByRole('dialog');
 
-test('nobody gets in without logging in, and HR changes the default password and adds an email', async ({ cafe }) => {
+test('nobody gets in without logging in, and HR changes the default password', async ({ cafe }) => {
   await hr.goto('/admin/employees');
   await expect(hr).toHaveURL(/\/login\?next=%2Fadmin%2Femployees/);
   await cafe.look(hr, 'login');
@@ -33,11 +33,6 @@ test('nobody gets in without logging in, and HR changes the default password and
   await cafe.look(hr, 'account');
   await dialog(hr).getByRole('button', { name: 'Change password' }).click();
   await expect(hr.getByText('You are still using the default password')).toHaveCount(0);
-
-  await hr.getByRole('button', { name: 'Add email' }).click();
-  await hr.getByLabel('Your email').fill('hr@example.com');
-  await dialog(hr).getByRole('button', { name: 'Save email' }).click();
-  await expect(hr.getByRole('button', { name: 'Add email' })).toHaveCount(0);
 });
 
 test('HR adds employees and a vendor', async ({ cafe }) => {
@@ -45,7 +40,6 @@ test('HR adds employees and a vendor', async ({ cafe }) => {
   await hr.getByLabel('Name', { exact: true }).fill('Asha Patil');
   await hr.getByLabel('Designation').fill('Manager');
   await hr.getByLabel('Department').selectOption('Finance');
-  await hr.getByLabel('Employee ID').fill('M-101');
   await hr.getByLabel('Email').fill('asha@example.com');
   await hr.getByLabel('Username').fill('asha');
   await hr.getByLabel('Password').fill('short');
@@ -60,8 +54,6 @@ test('HR adds employees and a vendor', async ({ cafe }) => {
   await hr.getByLabel('Name', { exact: true }).fill('Ravi Kumar Venkatasubramanian Iyer');
   await hr.getByLabel('Designation').fill('Deputy General Manager');
   await hr.getByLabel('Department').selectOption('Systems/O&M');
-  await hr.getByLabel('No MMRC ID').check();
-  await expect(hr.getByLabel('Employee ID')).toHaveValue('ravi.iyer');
   await hr.getByLabel('Email').fill('ravi@example.com');
   await hr.getByLabel('Has Sodexo').check();
   await hr.getByLabel('Username').fill('ravi');
@@ -75,7 +67,7 @@ test('HR adds employees and a vendor', async ({ cafe }) => {
   await hr.getByLabel('Business name').fill('Metro Foods');
   await hr.getByLabel('Contact person').fill('Suresh Naik');
   await hr.getByLabel('Phone').fill('98200 00000');
-  await hr.getByLabel('Email').fill('accounts@metrofoods.example');
+  await hr.getByLabel('Email').fill('metro@example.com');
   await hr.getByLabel('Username').fill('metrofoods');
   await hr.getByLabel('Password').fill('metro-pass-1');
   await dialog(hr).getByRole('button', { name: 'Add vendor' }).click();
@@ -154,28 +146,5 @@ test('logging out leaves nothing behind for the Back button', async () => {
 });
 
 test('every page fits the screen and passes the accessibility checks', async ({ cafe }) => {
-  expect(cafe.problems).toEqual([]);
-});
-
-test('a flagged import row opens the Add employee form with its values', async ({ cafe }) => {
-  await hr.goto('/admin/employees');
-  await hr.getByRole('button', { name: 'Import employees' }).click();
-  await hr.getByLabel('Employee file').setInputFiles({
-    name: 'employees.csv', mimeType: 'text/csv',
-    buffer: Buffer.from('Name,Employee ID,Designation,Department,Email,Has Sodexo,Username,Password\nMeena Rao,M-900,,FINANCE,meena@example.com,No,meena,meena-pass-1'),
-  });
-  await cafe.look(hr, 'hr-import-flagged');
-  await hr.getByRole('button', { name: 'Fill details for row 2' }).click();
-  const form = hr.getByRole('dialog', { name: 'Add employee' });
-  await expect(form.getByLabel('Name', { exact: true })).toHaveValue('Meena Rao');
-  await expect(form.getByLabel('Department')).toHaveValue('Finance');
-  await expect(form.getByLabel('Username')).toHaveValue('meena');
-  await expect(form).toContainText('Designation is required');
-  await cafe.look(hr, 'hr-import-fill');
-  await form.getByLabel('Designation').fill('Clerk');
-  await form.getByRole('button', { name: /Add employee and credit/ }).click();
-  await expect(form).toHaveCount(0);
-  await expect(dialog(hr)).toContainText('Created');
-  await expect(hr.getByRole('button', { name: 'Fill details for row 2' })).toHaveCount(0);
   expect(cafe.problems).toEqual([]);
 });

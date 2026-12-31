@@ -25,7 +25,7 @@ afterEach(async () => {
 });
 
 const bill = (over: object = {}) => ({
-  employeeId: ashaId, items: [{ menuItemId: menu.Poha, quantity: 2 }, { menuItemId: menu.Tea, quantity: 1 }], clientKey: randomUUID(), peonName: 'Raju', ...over,
+  employeeId: ashaId, peonName: 'Ramesh', items: [{ menuItemId: menu.Poha, quantity: 2 }, { menuItemId: menu.Tea, quantity: 1 }], clientKey: randomUUID(), ...over,
 });
 const send = async () => (await caterer.post('/caterer/requests', bill()).expect(200)).body.id as number;
 const mine = async () => (await asha.get('/employee/requests')).body[0];
@@ -41,7 +41,7 @@ describe('sending', () => {
   test('the caterer finds an employee by name, designation or department', async () => {
     for (const q of ['asha', 'manager', 'finan']) {
       expect((await caterer.get(`/caterer/employees?q=${q}`)).body, q).toEqual([
-        { id: ashaId, name: 'Asha Patil', designation: 'Manager', department: 'Finance' },
+        { id: ashaId, name: 'Asha Patil', designation: 'Manager', department: 'Finance', isMeeting: false },
       ]);
     }
   });
@@ -51,8 +51,7 @@ describe('sending', () => {
     const ids = await Promise.all([1, 2, 3].map(async () => (await caterer.post('/caterer/requests', body)).body.id));
     expect(new Set(ids).size).toBe(1);
     expect((await asha.get('/employee/requests')).body).toHaveLength(1);
-    expect((await caterer.get('/caterer/requests')).body).toMatchObject([{ peonName: 'Raju' }]);
-    expect(await mine()).toMatchObject({ status: 'pending', peonName: 'Raju', foodPaise: 5000, teaPaise: 1000, dueAt: '2027-01-15T13:30:00.000Z' });
+    expect(await mine()).toMatchObject({ status: 'pending', foodPaise: 5000, teaPaise: 1000, dueAt: '2027-01-15T13:30:00.000Z' });
     expect(await wallet()).toEqual(untouched);
   });
 
@@ -60,26 +59,11 @@ describe('sending', () => {
     const body = bill();
     const raviId = await makeEmployee(t.db.pool, { name: 'Ravi Iyer' });
     await caterer.post('/caterer/requests', body).expect(200);
-    for (const change of [{ items: [{ menuItemId: menu.Poha, quantity: 3 }, { menuItemId: menu.Tea, quantity: 1 }] }, { items: [body.items[0]] }, { employeeId: raviId }, { peonName: 'Suresh' }]) {
+    for (const change of [{ items: [{ menuItemId: menu.Poha, quantity: 3 }, { menuItemId: menu.Tea, quantity: 1 }] }, { items: [body.items[0]] }, { employeeId: raviId }]) {
       const res = await caterer.post('/caterer/requests', { ...body, ...change });
       expect([res.status, res.body.code]).toEqual([409, 'KEY_REUSED']);
     }
     expect((await caterer.get('/caterer/requests')).body).toMatchObject([{ foodPaise: 5000, teaPaise: 1000 }]);
-  });
-
-  test('a peon name is required', async () => {
-    for (const peonName of [undefined, '', '   ']) {
-      const res = await caterer.post('/caterer/requests', bill({ peonName }));
-      expect([res.status, Object.keys(res.body.fields)]).toEqual([400, ['peonName']]);
-    }
-    expect((await caterer.get('/caterer/requests')).body).toEqual([]);
-  });
-
-  test('an employee saves up to 2 helpers, and the caterer sees them', async () => {
-    await asha.post('/employee/helpers', { names: [' Raju ', ''] }).expect(204);
-    expect((await asha.get('/employee/helpers')).body).toEqual({ names: ['Raju'] });
-    expect((await caterer.get(`/caterer/employees/${ashaId}/helpers`)).body).toEqual({ names: ['Raju'] });
-    await asha.post('/employee/helpers', { names: ['A', 'B', 'C'] }).expect(400);
   });
 
   test('the caterer can always see every request that is still waiting', async () => {
@@ -178,7 +162,6 @@ describe('at 7 PM', () => {
     const [mail, ...rest] = await emails();
     expect(rest).toEqual([]);
     expect(mail.to_email).toBe('asha@example.com');
-    expect(mail.body).toContain('Peon name: Raju');
     expect(mail.body).toContain('Poha × 2');
     expect(mail.body).toContain('₹60');
   });
@@ -222,26 +205,6 @@ describe('at 7 PM', () => {
   });
 });
 
-describe('employee History', () => {
-  const peons = async () =>
-    ((await asha.get('/employee/history')).body.rows as { type: string; peonName: string | null }[]).map((row) => [row.type, row.peonName]);
-
-  test('shows the peon name on accepted and auto-debited requests only', async () => {
-    await accept(await send()).expect(200);
-    await caterer.post('/caterer/requests', bill({ peonName: 'Suresh' })).expect(200);
-    t.clock.set('2027-01-15T13:30:00Z');
-    await settleDueRequests(t.deps);
-    expect(await peons()).toEqual([['auto_debit', 'Suresh'], ['request', 'Raju'], ['allowance', null]]);
-  });
-
-  test('shows none for a request from before peon names', async () => {
-    const id = await send();
-    await t.db.pool.query(`UPDATE payment_requests SET peon_name = NULL`);
-    await accept(id).expect(200);
-    expect(await peons()).toEqual([['request', null], ['allowance', null]]);
-  });
-});
-
 describe('5 PM reminder', () => {
   test('queues one reminder during the two hours before a pending request is debited', async () => {
     await send();
@@ -255,21 +218,8 @@ describe('5 PM reminder', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].to_email).toBe('asha@example.com');
     expect(rows[0].body).toContain('still pending');
-    expect(rows[0].body).toContain('Peon name: Raju');
     expect(rows[0].body).toContain('₹60');
     expect((await t.db.pool.query(`SELECT reminder_queued_at FROM payment_requests`)).rows[0].reminder_queued_at).not.toBeNull();
-  });
-
-  test('a request from before peon names says "Not recorded" in both emails', async () => {
-    await send();
-    await t.db.pool.query(`UPDATE payment_requests SET peon_name = NULL`);
-    t.clock.set('2027-01-15T11:30:00Z');
-    await queuePendingRequestReminders(t.deps);
-    t.clock.set('2027-01-15T13:30:00Z');
-    await settleDueRequests(t.deps);
-    const { rows } = await t.db.pool.query(`SELECT body FROM email_outbox ORDER BY id`);
-    expect(rows).toHaveLength(2);
-    for (const { body } of rows) expect(body).toContain('Peon name: Not recorded');
   });
 
   test('does not remind an employee who has already answered', async () => {
@@ -279,6 +229,27 @@ describe('5 PM reminder', () => {
     await queuePendingRequestReminders(t.deps);
     expect((await t.db.pool.query(`SELECT 1 FROM email_outbox`)).rowCount).toBe(0);
   });
+});
+
+test('peon name is required and included in 5 PM reminder and 7 PM auto-debit emails', async () => {
+  const { peonName: _, ...withoutPeon } = bill();
+  for (const invalid of [withoutPeon, bill({ peonName: '' }), bill({ peonName: '   ' })]) {
+    const res = await caterer.post('/caterer/requests', invalid);
+    expect([res.status, Object.keys(res.body.fields)]).toEqual([400, ['peonName']]);
+  }
+  await caterer.post('/caterer/requests', bill({ peonName: 'Ramesh' })).expect(200);
+  expect((await asha.get('/employee/requests')).body[0].peonName).toBe('Ramesh');
+  expect((await caterer.get('/caterer/requests')).body[0].peonName).toBe('Ramesh');
+
+  t.clock.set('2027-01-15T11:30:00Z'); // 5 PM in India
+  await queuePendingRequestReminders(t.deps);
+  t.clock.set('2027-01-15T13:30:00Z'); // 7 PM in India
+  await settleDueRequests(t.deps);
+
+  const { rows } = await t.db.pool.query(`SELECT subject, body FROM email_outbox ORDER BY id`);
+  expect(rows).toHaveLength(2);
+  expect(rows[0].body).toContain('Ramesh');
+  expect(rows[1].body).toContain('Ramesh');
 });
 
 test('caterer can send current positive balances by email on demand', async () => {

@@ -44,28 +44,32 @@ export function Field({ label, hint, error, className = '', prefix, ...rest }: I
   );
 }
 
-export function Select({ label, error, children, value, onChange, required, className = '' }: {
-  label: string; error?: string; children: ReactNode; value: string; onChange(value: string): void; required?: boolean; className?: string;
+export function Select({ label, hint, error, required, children, value, onChange, className = '' }: {
+  label: string; hint?: string; error?: string; required?: boolean; children: ReactNode; value: string; onChange(value: string): void; className?: string;
 }) {
   const id = useId();
   return (
     <div className={className}>
       <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">{label}</label>
       <select
-        id={id} value={value} required={required} aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-note` : undefined}
-        onChange={(event) => onChange(event.target.value)} className={`${BOX} ${error ? 'border-due' : 'border-line'} pr-2`}
-      >{children}</select>
-      {error && <p id={`${id}-note`} className="mt-1 text-sm font-medium text-due">{error}</p>}
+        id={id} required={required} value={value} aria-invalid={Boolean(error)}
+        aria-describedby={error || hint ? `${id}-note` : undefined}
+        onChange={(event) => onChange(event.target.value)}
+        className={`${BOX} ${error ? 'border-due' : 'border-line'} pr-2`}
+      >
+        {children}
+      </select>
+      {(error || hint) && <p id={`${id}-note`} className={`mt-1 text-sm ${error ? 'font-medium text-due' : 'text-muted'}`}>{error ?? hint}</p>}
     </div>
   );
 }
 
-export function Checkbox({ checked, onChange, children, className = '', disabled }: {
-  checked: boolean; onChange(checked: boolean): void; children: ReactNode; className?: string; disabled?: boolean;
+export function Checkbox({ checked, onChange, children, className = '' }: {
+  checked: boolean; onChange(checked: boolean): void; children: ReactNode; className?: string;
 }) {
   return (
     <label className={`flex min-h-11 cursor-pointer items-start gap-3 ${className}`}>
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} className="mt-0.5 size-5 shrink-0 accent-teal-deep" />
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="mt-0.5 size-5 shrink-0 accent-teal-deep" />
       <span>{children}</span>
     </label>
   );

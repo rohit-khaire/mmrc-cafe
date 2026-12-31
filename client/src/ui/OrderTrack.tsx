@@ -1,18 +1,12 @@
 import type { OrderView } from '@mmrc/shared';
 import { showTime } from './format.ts';
 
-/** Who marked it delivered. Orders delivered before this was saved say only "Delivered". */
-export function deliveredText({ deliveredByRole }: Pick<OrderView, 'deliveredByRole'>): string {
-  if (deliveredByRole === 'caterer') return 'Marked delivered by caterer';
-  return deliveredByRole === 'employee' ? 'Received by employee' : 'Delivered';
-}
-
 /** An order's progress, drawn as three stops on a metro line. */
 export function OrderTrack({ order }: { order: OrderView }) {
   const stops = [
     { label: 'Placed', at: order.placedAt },
     { label: 'Out for delivery', at: order.dispatchedAt },
-    { label: deliveredText(order), at: order.deliveredAt },
+    { label: 'Delivered', at: order.deliveredAt },
   ];
   const reached = stops.findLastIndex((stop) => stop.at);
   return (
@@ -25,6 +19,9 @@ export function OrderTrack({ order }: { order: OrderView }) {
             <span aria-hidden className={`relative z-10 size-6 rounded-full border-[5px] bg-white ${done ? 'border-teal-deep' : 'border-line'} ${i === reached && i < 2 ? 'ring-4 ring-teal/25' : ''}`} />
             <span className={`mt-1.5 text-sm font-semibold ${done ? '' : 'text-muted'}`}>{stop.label}</span>
             <span className="text-xs text-muted">{stop.at ? showTime(stop.at) : <span className="sr-only">not yet</span>}</span>
+            {i === 2 && order.deliveredAt && order.deliveredByRole && (
+              <span className="text-xs text-muted">by {order.deliveredByRole === 'employee' ? 'Employee' : order.deliveredByRole === 'meeting' ? 'Meeting' : 'Caterer'}</span>
+            )}
           </li>
         );
       })}

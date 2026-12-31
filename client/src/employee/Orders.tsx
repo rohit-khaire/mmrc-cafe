@@ -41,12 +41,10 @@ function OrderCard({ order }: { order: OrderView }) {
       <p className="mb-3">{order.items.map((item) => `${item.name} × ${item.quantity}`).join(', ')}</p>
       <div className="flex flex-wrap items-center gap-2">
         <AmountBlocks food={order.foodPaise} tea={order.teaPaise} />
-        {order.isMeeting
-          ? <Badge>{order.meetingName ?? 'Meeting'}: MMRC pays</Badge>
-          : order.outstandingPaise > 0 && <Badge tone="due">{formatINR(order.outstandingPaise)} outstanding</Badge>}
+        {order.outstandingPaise > 0 && <Badge tone="due">{formatINR(order.outstandingPaise)} outstanding</Badge>}
       </div>
       {order.status === 'cancelled'
-        ? <Notice tone="due" className="mt-4">Cancelled by {order.catererName}: {order.cancelReason}. {order.isMeeting ? 'Nothing is charged for it.' : 'Your money was returned.'}</Notice>
+        ? <Notice tone="due" className="mt-4">Cancelled by {order.catererName}: {order.cancelReason}. Your money was returned.</Notice>
         : <div className="mt-5"><OrderTrack order={order} /></div>}
       {error && <Notice tone="due" className="mt-4">{error.message}</Notice>}
       {order.status === 'out_for_delivery' && <Button wide className="mt-5" busy={busy} onClick={delivered}>I have received it</Button>}

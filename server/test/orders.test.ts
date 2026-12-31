@@ -43,7 +43,7 @@ describe('cabin orders', () => {
       items: [{ name: 'Poha', quantity: 2 }, { name: 'Tea', quantity: 1 }],
     }]);
     expect((await asha.get('/employee/wallet')).body).toEqual({
-      foodPaise: 95000, teaPaise: 59000, isSodexo: false, isMeeting: false, outstandingPaise: 0, lastDeliverTo: 'Cabin 4',
+      foodPaise: 95000, teaPaise: 59000, isSodexo: false, isMeeting: false, outstandingPaise: 0, meetingTotalPaise: 0, lastDeliverTo: 'Cabin 4',
     });
   });
 
@@ -109,36 +109,16 @@ describe('delivery', () => {
     expect((await asha.get('/employee/orders')).body[0].status).toBe('out_for_delivery');
     await asha.post(`/employee/orders/${id}/delivered`).expect(204);
     expect((await caterer.get('/caterer/orders')).body).toEqual([]);
+    expect((await asha.get('/employee/orders')).body[0]).toMatchObject({ id, status: 'delivered', deliveredByRole: 'employee' });
     const second = await order();
     await caterer.post(`/caterer/orders/${second}/dispatch`).expect(204);
     await caterer.post(`/caterer/orders/${second}/delivered`).expect(204);
     await scan(6000, 1000);
     expect((await caterer.get('/caterer/counter')).body).toHaveLength(1);
-    expect((await caterer.get('/caterer/orders?view=done')).body).toHaveLength(2);
-  });
-
-  test('both sides see who marked it delivered, and older orders say neither', async () => {
-    const seen = async (id: number) => {
-      const mine = (await asha.get('/employee/orders')).body as { id: number; deliveredByRole: string | null }[];
-      const theirs = (await caterer.get('/caterer/orders?view=done')).body as typeof mine;
-      return [mine, theirs].map((list) => list.find((o) => o.id === id)?.deliveredByRole);
-    };
-    const first = await order();
-    await caterer.post(`/caterer/orders/${first}/dispatch`).expect(204);
-    expect((await asha.get('/employee/orders')).body[0].deliveredByRole).toBeNull();
-    await asha.post(`/employee/orders/${first}/delivered`).expect(204);
-    expect(await seen(first)).toEqual(['employee', 'employee']);
-    // A second tap from the other side does not change who did it.
-    expect((await caterer.post(`/caterer/orders/${first}/delivered`)).body.code).toBe('WRONG_STATUS');
-    expect(await seen(first)).toEqual(['employee', 'employee']);
-
-    const second = await order();
-    await caterer.post(`/caterer/orders/${second}/dispatch`).expect(204);
-    await caterer.post(`/caterer/orders/${second}/delivered`).expect(204);
-    expect(await seen(second)).toEqual(['caterer', 'caterer']);
-
-    await t.db.pool.query(`UPDATE orders SET delivered_by_role = NULL WHERE id = $1`, [second]);
-    expect(await seen(second)).toEqual([null, null]);
+    const done = (await caterer.get('/caterer/orders?view=done')).body;
+    expect(done).toHaveLength(2);
+    expect(done[0]).toMatchObject({ id: second, status: 'delivered', deliveredByRole: 'caterer' });
+    expect(done[1]).toMatchObject({ id, status: 'delivered', deliveredByRole: 'employee' });
   });
 
   test('cancelling needs a reason and refunds exactly', async () => {

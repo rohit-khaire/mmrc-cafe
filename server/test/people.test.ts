@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
-import { balances, makeAdmin, makeEmployee, testApp, type ApiClient, type TestApp } from './helpers.ts';
+import { balances, makeAdmin, testApp, type ApiClient, type TestApp } from './helpers.ts';
 
 let t: TestApp;
 let hr: ApiClient;
@@ -11,45 +11,166 @@ beforeEach(async () => {
   hr = await t.as(await makeAdmin(t.db.pool));
 });
 
-const post = { designation: 'Assistant', department: 'Finance' };
-const peon = { name: 'Ramesh Kale', employeeCode: 'M-100', ...post, email: 'ramesh@example.com', username: 'ramesh', password: 'ramesh-123' };
-const vendor = { businessName: 'Metro Foods', email: 'accounts@metrofoods.example', username: 'metrofoods', password: 'metro-1234' };
-/** A second person, with their own login, email and ID. */
-const other = (username: string) => ({ ...peon, username, email: `${username}@example.com`, employeeCode: `M-${username}` });
+const peon = { name: 'Ramesh Kale', department: 'Finance', email: 'ramesh@example.com', username: 'ramesh', password: 'ramesh-123' };
+const vendor = { businessName: 'Metro Foods', email: 'metro@example.com', username: 'metrofoods', password: 'metro-1234' };
 
 describe('employees', () => {
-  test('one without an MMRC ID can be added and gets the full allowance', async () => {
-    const res = await hr.post('/admin/employees', { ...peon, employeeCode: undefined, noMmrcId: true });
+  test('one without an employee ID can be added and gets the full allowance', async () => {
+    const res = await hr.post('/admin/employees', peon);
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ name: 'Ramesh Kale', employeeCode: 'ramesh.kale', email: 'ramesh@example.com', isSodexo: false, isActive: true });
+    expect(res.body).toMatchObject({ name: 'Ramesh Kale', employeeCode: null, email: 'ramesh@example.com', isSodexo: false, isActive: true });
     expect(await balances(t.db.pool, res.body.id)).toEqual({ food: 100000, tea: 60000, outstanding: 0 });
   });
 
-  test('an employee ID is compulsory, and unique whatever the letter case', async () => {
-    for (const employeeCode of [undefined, null, '', '   ']) {
-      const none = await hr.post('/admin/employees', { ...peon, employeeCode });
-      expect([none.status, none.body.fields], String(employeeCode)).toEqual([400, { employeeCode: 'Employee ID is required' }]);
+  test('email is required and must be valid when adding or updating an employee', async () => {
+    const { email: _, ...withoutEmail } = peon;
+    for (const body of [withoutEmail, { ...peon, email: '' }, { ...peon, email: '   ' }, { ...peon, email: 'not-an-email' }]) {
+      const res = await hr.post('/admin/employees', body);
+      expect([res.status, Object.keys(res.body.fields)]).toEqual([400, ['email']]);
     }
-    await hr.post('/admin/employees', { ...other('suresh'), employeeCode: 'M-1' }).expect(200);
-    const res = await hr.post('/admin/employees', { ...other('mahesh'), employeeCode: 'm-1' });
+    const { body: created } = await hr.post('/admin/employees', peon).expect(200);
+    const patch = await hr.patch(`/admin/employees/${created.id}`, { ...created, email: '' });
+    expect([patch.status, Object.keys(patch.body.fields)]).toEqual([400, ['email']]);
+  });
+
+  test('a new joinee gets custom Food & Tea for this month, then normal allowance next month', async () => {
+    const created = await hr.post('/admin/employees', {
+      ...peon,
+      initialAllowance: { foodPaise: 50000, teaPaise: 30000 },
+    }).expect(200);
+    expect(await balances(t.db.pool, created.body.id)).toEqual({ food: 50000, tea: 30000, outstanding: 0 });
+    const txn = await t.db.pool.query(
+      `SELECT type, note, actor_id FROM transactions WHERE employee_id = $1 AND type = 'allowance'`,
+      [created.body.id],
+    );
+    expect(txn.rows).toHaveLength(1);
+    expect(txn.rows[0].note).toContain('New joinee');
+
+    // Reactivating in the same month does not credit a second allowance.
+    await hr.delete(`/admin/employees/${created.body.id}`).expect(204);
+    await hr.post(`/admin/employees/${created.body.id}/reactivate`).expect(204);
+    expect(await balances(t.db.pool, created.body.id)).toEqual({ food: 50000, tea: 30000, outstanding: 0 });
+
+    // Next month: remaining balance lapses and normal full allowance (₹1,000 + ₹600) is credited.
+    t.clock.set('2027-02-01T06:00:00Z');
+    await hrAgain();
+    await hr.patch(`/admin/employees/${created.body.id}`, { ...created.body }).expect(200);
+    expect(await balances(t.db.pool, created.body.id)).toEqual({ food: 100000, tea: 60000, outstanding: 0 });
+
+    // Sodexo new joinee: Food must be 0, Tea up to ₹600, then ₹0 + ₹600 next month.
+    const badSodexo = await hr.post('/admin/employees', {
+      ...peon,
+      username: 'sodexo_new',
+      isSodexo: true,
+      initialAllowance: { foodPaise: 10000, teaPaise: 20000 },
+    });
+    expect([badSodexo.status, Object.keys(badSodexo.body.fields)]).toEqual([400, ['initialAllowance.foodPaise']]);
+
+    const sodexoNew = await hr.post('/admin/employees', {
+      ...peon,
+      username: 'sodexo_new',
+      email: 'sodexo_new@example.com',
+      isSodexo: true,
+      initialAllowance: { foodPaise: 0, teaPaise: 25000 },
+    }).expect(200);
+    expect(await balances(t.db.pool, sodexoNew.body.id)).toEqual({ food: 0, tea: 25000, outstanding: 0 });
+
+    // Cannot exceed normal monthly allowance.
+    const tooHigh = await hr.post('/admin/employees', {
+      ...peon,
+      username: 'too_high',
+      email: 'too_high@example.com',
+      initialAllowance: { foodPaise: 100001, teaPaise: 60001 },
+    });
+    expect([tooHigh.status, Object.keys(tooHigh.body.fields).sort()]).toEqual([
+      400,
+      ['initialAllowance.foodPaise', 'initialAllowance.teaPaise'],
+    ]);
+  });
+
+  test('monthly wallet allowance change applies from next month without affecting current month', async () => {
+    const initial = await hr.get('/admin/allowance').expect(200);
+    expect(initial.body).toMatchObject({
+      currentMonth: '2027-01-01',
+      current: { food: 100000, tea: 60000 },
+      nextMonth: '2027-02-01',
+      scheduled: null,
+    });
+
+    const emp1 = await hr.post('/admin/employees', peon).expect(200);
+    const sodexoEmp = await hr.post('/admin/employees', { ...peon, username: 'sita', email: 'sita@example.com', isSodexo: true }).expect(200);
+
+    // Schedule new allowance for February (₹1,200 Food + ₹700 Tea = ₹1,900).
+    const firstSave = await hr.put('/admin/allowance', { foodPaise: 150000, teaPaise: 80000 }).expect(200);
+    expect(firstSave.body.scheduled).toEqual({ food: 150000, tea: 80000 });
+    const updated = await hr.put('/admin/allowance', { foodPaise: 120000, teaPaise: 70000 }).expect(200);
+    expect(updated.body).toMatchObject({
+      current: { food: 100000, tea: 60000 },
+      scheduled: { food: 120000, tea: 70000 },
+    });
+
+    // Another employee added in January still receives January's allowance (₹1,000 + ₹600).
+    const emp2 = await hr.post('/admin/employees', { ...peon, username: 'jan_late', email: 'jan_late@example.com' }).expect(200);
+    expect(await balances(t.db.pool, emp2.body.id)).toEqual({ food: 100000, tea: 60000, outstanding: 0 });
+
+    // On Feb 1st, everyone lapses leftover Jan funds and receives the new Feb allowance.
+    t.clock.set('2027-02-01T06:00:00Z');
+    await hrAgain();
+    const febSettings = await hr.get('/admin/allowance').expect(200);
+    expect(febSettings.body).toMatchObject({
+      currentMonth: '2027-02-01',
+      current: { food: 120000, tea: 70000 },
+      nextMonth: '2027-03-01',
+      scheduled: null,
+    });
+    await hr.patch(`/admin/employees/${emp1.body.id}`, { ...emp1.body }).expect(200);
+    await hr.patch(`/admin/employees/${sodexoEmp.body.id}`, { ...sodexoEmp.body }).expect(200);
+    expect(await balances(t.db.pool, emp1.body.id)).toEqual({ food: 120000, tea: 70000, outstanding: 0 });
+    expect(await balances(t.db.pool, sodexoEmp.body.id)).toEqual({ food: 0, tea: 70000, outstanding: 0 });
+
+    // New joinee in February can now receive up to the new ₹1,200 Food / ₹700 Tea cap.
+    const febJoinee = await hr.post('/admin/employees', {
+      ...peon,
+      username: 'feb_new',
+      email: 'feb_new@example.com',
+      initialAllowance: { foodPaise: 110000, teaPaise: 65000 },
+    }).expect(200);
+    expect(await balances(t.db.pool, febJoinee.body.id)).toEqual({ food: 110000, tea: 65000, outstanding: 0 });
+  });
+
+  test('department must be one of the 13 allowed values (case-insensitive)', async () => {
+    const { department: _, ...withoutDept } = peon;
+    for (const body of [withoutDept, { ...peon, department: '' }, { ...peon, department: 'Rolling Stock' }]) {
+      const res = await hr.post('/admin/employees', body);
+      expect([res.status, Object.keys(res.body.fields)]).toEqual([400, ['department']]);
+    }
+    const created = await hr.post('/admin/employees', { ...peon, department: 'maintainance staff (vendor)' }).expect(200);
+    expect(created.body.department).toBe('Maintainance Staff (Vendor)');
+    const patch = await hr.patch(`/admin/employees/${created.body.id}`, { ...created.body, department: 'Unknown Dept' });
+    expect([patch.status, Object.keys(patch.body.fields)]).toEqual([400, ['department']]);
+  });
+
+  test('two employees can both have no employee ID, but a real ID is unique', async () => {
+    await hr.post('/admin/employees', { ...peon, employeeCode: '' }).expect(200);
+    await hr.post('/admin/employees', { ...peon, username: 'suresh', email: 'suresh@example.com', employeeCode: 'M-1' }).expect(200);
+    const res = await hr.post('/admin/employees', { ...peon, username: 'mahesh', email: 'mahesh@example.com', employeeCode: 'm-1' });
     expect([res.status, Object.keys(res.body.fields)]).toEqual([409, ['employeeCode']]);
   });
 
-  test('designation and department are compulsory, when adding and editing', async () => {
-    const both = { designation: 'Designation is required', department: 'Department is required' };
-    for (const empty of [undefined, null, '', '   ']) {
-      const res = await hr.post('/admin/employees', { ...peon, designation: empty, department: empty });
-      expect([res.status, res.body.fields], String(empty)).toEqual([400, both]);
-    }
-    expect((await t.db.pool.query(`SELECT count(*) AS n FROM employees`)).rows[0].n).toBe(0);
-    const { body } = await hr.post('/admin/employees', peon).expect(200);
-    const res = await hr.patch(`/admin/employees/${body.id}`, { ...body, designation: '', department: '' });
-    expect([res.status, res.body.fields]).toEqual([400, both]);
+  test('employee email must be unique (case-insensitive) for clean SSO', async () => {
+    const first = await hr.post('/admin/employees', peon).expect(200);
+    const dup = await hr.post('/admin/employees', { ...peon, username: 'other', email: 'RAMESH@EXAMPLE.COM' });
+    expect([dup.status, dup.body.fields.email]).toEqual([409, 'Another employee already has this email']);
+    const second = await hr.post('/admin/employees', { ...peon, username: 'other', email: 'other@example.com' }).expect(200);
+    const patchDup = await hr.patch(`/admin/employees/${second.body.id}`, { ...second.body, email: 'Ramesh@example.com' });
+    expect([patchDup.status, patchDup.body.fields.email]).toEqual([409, 'Another employee already has this email']);
+    // Updating an employee while keeping their own email succeeds.
+    await hr.patch(`/admin/employees/${first.body.id}`, { ...first.body, designation: 'Clerk' }).expect(200);
   });
 
   test('a username that is taken is refused and leaves nothing behind', async () => {
     await hr.post('/admin/employees', peon).expect(200);
-    const res = await hr.post('/admin/employees', { ...peon, username: 'RAMESH' });
+    const res = await hr.post('/admin/employees', { ...peon, username: 'RAMESH', email: 'other@example.com' });
     expect([res.status, res.body.fields.username]).toEqual([409, 'This username is already taken']);
     expect((await t.db.pool.query(`SELECT count(*) AS n FROM employees`)).rows[0].n).toBe(1);
   });
@@ -109,8 +230,15 @@ describe('employees', () => {
 });
 
 test('a vendor can be added, edited, deleted and brought back', async () => {
+  const { email: _, ...vendorWithoutEmail } = vendor;
+  for (const invalid of [vendorWithoutEmail, { ...vendor, email: '' }, { ...vendor, email: 'bad' }]) {
+    const res = await hr.post('/admin/caterers', invalid);
+    expect([res.status, Object.keys(res.body.fields)]).toEqual([400, ['email']]);
+  }
   const { body } = await hr.post('/admin/caterers', vendor).expect(200);
-  expect(body).toMatchObject({ businessName: 'Metro Foods', isActive: true });
+  expect(body).toMatchObject({ businessName: 'Metro Foods', email: 'metro@example.com', isActive: true });
+  const cleared = await hr.patch(`/admin/caterers/${body.id}`, { ...body, email: '' });
+  expect([cleared.status, Object.keys(cleared.body.fields)]).toEqual([400, ['email']]);
   const edited = await hr.patch(`/admin/caterers/${body.id}`, { ...body, phone: '022 1234' });
   expect(edited.body.phone).toBe('022 1234');
   await hr.delete(`/admin/caterers/${body.id}`).expect(204);
@@ -118,118 +246,7 @@ test('a vendor can be added, edited, deleted and brought back', async () => {
   await hr.post(`/admin/caterers/${body.id}/reactivate`).expect(204);
   expect((await hr.get('/admin/caterers')).body.total).toBe(1);
   // An employee's address can't be used to reach a vendor.
-  expect((await hr.patch(`/admin/employees/${body.id}`, { name: 'X', employeeCode: 'X-1', ...post, email: 'x@example.com', username: 'xyz' })).status).toBe(404);
-});
-
-describe('No MMRC ID', () => {
-  const ticked = (username: string, name: string) => ({ ...other(username), name, employeeCode: undefined, noMmrcId: true });
-  const add = async (username: string, name: string) => (await hr.post('/admin/employees', ticked(username, name)).expect(200)).body;
-
-  test.each([
-    ['Ramesh Patil', 'ramesh.patil'],
-    ['  RAMESH   Kumar  PATIL ', 'ramesh.patil'],
-    ['R.K. D’Souza', 'r.dsouza'],
-    ['Bhola', 'bhola'],
-    ['रमेश पाटील', 'रमेश.पाटील'],
-  ])('makes the ID of %j', async (name, code) => {
-    expect((await add('one', name)).employeeCode).toBe(code);
-  });
-
-  test('picks the next free number, counting deleted employees and any letter case', async () => {
-    const first = (await hr.post('/admin/employees', { ...other('old'), employeeCode: 'Ramesh.Patil' }).expect(200)).body;
-    await hr.delete(`/admin/employees/${first.id}`).expect(204);
-    expect((await add('two', 'Ramesh Patil')).employeeCode).toBe('ramesh.patil2');
-    const third = await add('three', 'Ramesh Patil');
-    expect(third.employeeCode).toBe('ramesh.patil3');
-    // Ticking it again on an edit keeps their own number.
-    const edit = await hr.patch(`/admin/employees/${third.id}`, { ...third, noMmrcId: true }).expect(200);
-    expect(edit.body.employeeCode).toBe('ramesh.patil3');
-  });
-
-  test('shows the ID before saving, and ignores anything typed', async () => {
-    const shown = async (query = '') => (await hr.get(`/admin/employees/free-code?name=Ramesh%20Patil${query}`).expect(200)).body.employeeCode;
-    expect(await shown()).toBe('ramesh.patil');
-    const one = (await hr.post('/admin/employees', { ...ticked('one', 'Ramesh Patil'), employeeCode: 'typed' }).expect(200)).body;
-    expect(one.employeeCode).toBe('ramesh.patil');
-    expect(await shown()).toBe('ramesh.patil2');
-    expect(await shown(`&id=${one.id}`)).toBe('ramesh.patil');
-  });
-
-  test('gives different numbers to the same name saved at the same moment', async () => {
-    const results = await Promise.all(['one', 'two', 'three', 'four'].map((username) => hr.post('/admin/employees', ticked(username, 'Ramesh Patil'))));
-    expect(results.map((res) => res.status)).toEqual([200, 200, 200, 200]);
-    expect(results.map((res) => res.body.employeeCode).sort()).toEqual(['ramesh.patil', 'ramesh.patil2', 'ramesh.patil3', 'ramesh.patil4']);
-  });
-
-  test('a name with no letters or numbers needs a typed ID', async () => {
-    const res = await hr.post('/admin/employees', ticked('one', '---'));
-    expect([res.status, Object.keys(res.body.fields)]).toEqual([400, ['employeeCode']]);
-    expect((await t.db.pool.query(`SELECT count(*) AS n FROM employees`)).rows[0].n).toBe(0);
-  });
-});
-
-describe('email', () => {
-  const addresses = async (id: number) => (await t.db.pool.query(
-    `SELECT u.email AS login, coalesce(e.email, c.email) AS record
-       FROM users u LEFT JOIN employees e ON e.user_id = u.id LEFT JOIN caterers c ON c.user_id = u.id WHERE u.id = $1`, [id])).rows[0];
-  const count = async () => (await t.db.pool.query(`SELECT count(*) AS n FROM users WHERE role <> 'super_admin'`)).rows[0].n;
-
-  test.each([['/admin/employees', peon], ['/admin/caterers', vendor]])('is compulsory and must be valid on %s, when adding and editing', async (path, person) => {
-    for (const email of [undefined, null, '', '   ', 'not-an-address']) {
-      const res = await hr.post(path, { ...person, email });
-      expect([res.status, Object.keys(res.body.fields)], String(email)).toEqual([400, ['email']]);
-    }
-    expect(await count()).toBe(0);
-    const { body } = await hr.post(path, person).expect(200);
-    const res = await hr.patch(`${path}/${body.id}`, { ...body, email: '' });
-    expect([res.status, res.body.fields.email]).toEqual([400, 'Email is required']);
-  });
-
-  test('is saved on the login and on the record, when adding and editing', async () => {
-    for (const [path, person] of [['/admin/employees', peon], ['/admin/caterers', vendor]] as const) {
-      const { body } = await hr.post(path, person).expect(200);
-      expect(await addresses(body.id)).toEqual({ login: person.email, record: person.email });
-      await hr.patch(`${path}/${body.id}`, { ...body, email: `  New.${person.email}  ` }).expect(200);
-      expect(await addresses(body.id)).toEqual({ login: `New.${person.email}`, record: `New.${person.email}` });
-    }
-  });
-
-  test('belongs to one employee or vendor only, whatever the letter case', async () => {
-    const first = (await hr.post('/admin/employees', peon).expect(200)).body;
-    const taken = { ...other('suresh'), email: 'RAMESH@Example.COM' };
-    for (const res of [
-      await hr.post('/admin/employees', taken),
-      await hr.post('/admin/caterers', { ...vendor, email: taken.email }),
-    ]) {
-      expect([res.status, Object.keys(res.body.fields)]).toEqual([409, ['email']]);
-      expect(res.body.fields.email).toMatch(/already belongs/);
-    }
-    expect(await count()).toBe(1);
-
-    const caterer = (await hr.post('/admin/caterers', vendor).expect(200)).body;
-    const edit = await hr.patch(`/admin/caterers/${caterer.id}`, { ...caterer, email: peon.email });
-    expect([edit.status, Object.keys(edit.body.fields)]).toEqual([409, ['email']]);
-    expect(await addresses(caterer.id)).toEqual({ login: vendor.email, record: vendor.email });
-
-    // A deleted person can be brought back, so their address stays theirs.
-    await hr.delete(`/admin/employees/${first.id}`).expect(204);
-    expect((await hr.post('/admin/employees', taken)).status).toBe(409);
-  });
-
-  test('left off the login as a duplicate can be kept by its owners but not taken by anyone new', async () => {
-    // As the migration leaves two records that shared an address: on the record, not on the login.
-    const one = await makeEmployee(t.db.pool, { username: 'one', email: 'shared@example.com' });
-    const two = await makeEmployee(t.db.pool, { username: 'two', email: 'Shared@example.com' });
-
-    const stranger = await hr.post('/admin/employees', { ...peon, email: 'shared@example.com' });
-    expect([stranger.status, Object.keys(stranger.body.fields)]).toEqual([409, ['email']]);
-
-    const edit = (id: number, username: string, email: string) =>
-      hr.patch(`/admin/employees/${id}`, { name: 'Asha Patil', employeeCode: username, ...post, email, username });
-    await edit(one, 'one', 'shared@example.com').expect(200); // the first one saved gets it
-    expect((await edit(two, 'two', 'Shared@example.com')).body.fields.email).toMatch(/already belongs/);
-    await edit(two, 'two', 'two@example.com').expect(200);
-  });
+  expect((await hr.patch(`/admin/employees/${body.id}`, { name: 'X', department: 'Finance', email: 'x@example.com', username: 'xyz' })).status).toBe(404);
 });
 
 async function hrAgain() {

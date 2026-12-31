@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type {
-  HistoryRow, MeetingRow, OutstandingReportRow, PayableDay, PayableReport, SummaryRow, TransactionsReport, UsageRow,
+  HistoryRow, MeetingReportRow, OutstandingReportRow, PayableDay, PayableReport, SummaryRow, TransactionsReport, UsageRow,
 } from '@mmrc/shared';
 import type { Db } from '../db.ts';
 import { HISTORY } from '../orders/history.ts';
@@ -24,39 +24,44 @@ export const transactionsQuery = periodQuery.safeExtend({
 export type Period = z.output<typeof periodQuery>;
 export type TransactionsFilter = z.output<typeof transactionsQuery>;
 
-const PERSON = `json_build_object('id', e.user_id, 'name', e.name, 'designation', e.designation, 'department', e.department)`;
+const PERSON = `json_build_object('id', e.user_id, 'name', e.name, 'designation', e.designation, 'department', e.department, 'isMeeting', e.is_meeting)`;
 
 /*
  * How the ledger is read:
  *   wallet entry with a caterer, not a refund   → the employee spent MMRC's money (amount below zero)
  *   wallet entry with a caterer, refund         → that money came back
+ *   meeting entry, not a refund                 → meeting spend payable by MMRC (amount below zero? NO: positive)
+ *   meeting entry, refund                       → meeting refund reducing payable by MMRC (amount negative)
  *   wallet entry without a caterer              → allowance or lapse
  *   outstanding entry with a category           → owed by the employee, or taken back by a refund
  *   outstanding entry without a category        → collected by the caterer
  */
 
-/** What MMRC owes each caterer: wallet spending minus wallet refunds. Outstanding is never part of it. */
+/** What MMRC owes each caterer: wallet spending + meeting spending minus refunds. Outstanding is never part of it. */
 export async function payableReport(db: Db, { from, to, catererId }: Period): Promise<PayableReport> {
   const { rows } = await db.query<{
     catererId: number; catererName: string; date: string;
     food: number; tea: number; foodRefund: number; teaRefund: number; meeting: number; outstanding: number;
   }>(
     `SELECT l.caterer_id AS "catererId", c.business_name AS "catererName", l.business_date AS date,
-            coalesce(-sum(l.amount_paise) FILTER (WHERE l.account = 'food' AND t.type <> 'refund'), 0) AS food,
-            coalesce(-sum(l.amount_paise) FILTER (WHERE l.account = 'tea' AND t.type <> 'refund'), 0) AS tea,
-            coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'food' AND t.type = 'refund'), 0) AS "foodRefund",
-            coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'tea' AND t.type = 'refund'), 0) AS "teaRefund",
-            coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'outstanding' AND l.category IS NOT NULL AND e.is_meeting), 0) AS meeting,
-            coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'outstanding' AND l.category IS NOT NULL AND NOT e.is_meeting), 0) AS outstanding
+            coalesce(-sum(l.amount_paise) FILTER (WHERE l.account = 'food' AND t.type <> 'refund'), 0)
+              + coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'meeting' AND l.category = 'food' AND t.type <> 'refund'), 0) AS food,
+            coalesce(-sum(l.amount_paise) FILTER (WHERE l.account = 'tea' AND t.type <> 'refund'), 0)
+              + coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'meeting' AND l.category = 'tea' AND t.type <> 'refund'), 0) AS tea,
+            coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'food' AND t.type = 'refund'), 0)
+              + coalesce(-sum(l.amount_paise) FILTER (WHERE l.account = 'meeting' AND l.category = 'food' AND t.type = 'refund'), 0) AS "foodRefund",
+            coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'tea' AND t.type = 'refund'), 0)
+              + coalesce(-sum(l.amount_paise) FILTER (WHERE l.account = 'meeting' AND l.category = 'tea' AND t.type = 'refund'), 0) AS "teaRefund",
+            coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'meeting'), 0) AS meeting,
+            coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'outstanding' AND l.category IS NOT NULL), 0) AS outstanding
        FROM ledger_entries l
        JOIN transactions t ON t.id = l.transaction_id AND t.type <> 'collection'
-       JOIN employees e ON e.user_id = l.employee_id
        JOIN caterers c ON c.user_id = l.caterer_id
       WHERE l.business_date BETWEEN $1 AND $2 AND ($3::bigint IS NULL OR l.caterer_id = $3)
       GROUP BY l.caterer_id, c.business_name, l.business_date
       ORDER BY lower(c.business_name), l.caterer_id, l.business_date`, [from, to, catererId ?? null]);
 
-  const report: PayableReport = { from, to, caterers: [], totalPayablePaise: 0 };
+  const report: PayableReport = { from, to, caterers: [], totalPayablePaise: 0, totalMeetingPaise: 0 };
   for (const row of rows) {
     let caterer = report.caterers.at(-1);
     if (caterer?.catererId !== row.catererId) {
@@ -69,7 +74,7 @@ export async function payableReport(db: Db, { from, to, catererId }: Period): Pr
     const refundPaise = row.foodRefund + row.teaRefund;
     const day: PayableDay = {
       date: row.date, foodPaise: row.food, teaPaise: row.tea, refundPaise, meetingPaise: row.meeting,
-      payablePaise: row.food + row.tea - refundPaise + row.meeting, outstandingPaise: row.outstanding,
+      payablePaise: row.food + row.tea - refundPaise, outstandingPaise: row.outstanding,
     };
     caterer!.days.push(day);
     caterer!.foodPaise += row.food;
@@ -80,8 +85,27 @@ export async function payableReport(db: Db, { from, to, catererId }: Period): Pr
     caterer!.payablePaise += day.payablePaise;
     caterer!.outstandingPaise += row.outstanding;
     report.totalPayablePaise += day.payablePaise;
+    report.totalMeetingPaise += row.meeting;
   }
   return report;
+}
+
+export async function meetingsReport(db: Db, { from, to, catererId }: Period): Promise<MeetingReportRow[]> {
+  const { rows } = await db.query<MeetingReportRow>(
+    `SELECT ${PERSON} AS meeting, l.caterer_id AS "catererId", c.business_name AS "catererName",
+            coalesce(sum(l.amount_paise) FILTER (WHERE l.category = 'food' AND t.type <> 'refund'), 0) AS "foodPaise",
+            coalesce(sum(l.amount_paise) FILTER (WHERE l.category = 'tea' AND t.type <> 'refund'), 0) AS "teaPaise",
+            coalesce(-sum(l.amount_paise) FILTER (WHERE t.type = 'refund'), 0) AS "refundPaise",
+            coalesce(sum(l.amount_paise), 0) AS "totalPaise",
+            count(DISTINCT t.order_id) FILTER (WHERE t.type <> 'refund')::int AS "ordersCount"
+       FROM ledger_entries l
+       JOIN transactions t ON t.id = l.transaction_id
+       JOIN employees e ON e.user_id = l.employee_id AND e.is_meeting
+       JOIN caterers c ON c.user_id = l.caterer_id
+      WHERE l.account = 'meeting' AND l.business_date BETWEEN $1 AND $2 AND ($3::bigint IS NULL OR l.caterer_id = $3)
+      GROUP BY e.user_id, l.caterer_id, c.business_name
+      ORDER BY lower(e.name), l.caterer_id`, [from, to, catererId ?? null]);
+  return rows;
 }
 
 export async function usageReport(db: Db, { from, to, catererId }: Period): Promise<UsageRow[]> {
@@ -107,11 +131,12 @@ export async function summaryReport(db: Db, { from, to }: Period): Promise<Summa
   const { rows } = await db.query<SummaryRow>(
     `WITH ledger AS (
        SELECT date_trunc('month', l.business_date)::date AS month,
-              coalesce(sum(l.amount_paise) FILTER (WHERE t.type = 'allowance'), 0) AS credited,
-              coalesce(-sum(l.amount_paise) FILTER (WHERE l.caterer_id IS NOT NULL), 0) AS consumed,
-              coalesce(-sum(l.amount_paise) FILTER (WHERE t.type = 'lapse'), 0) AS lapsed
+              coalesce(sum(l.amount_paise) FILTER (WHERE l.account IN ('food', 'tea') AND t.type = 'allowance'), 0) AS credited,
+              coalesce(-sum(l.amount_paise) FILTER (WHERE l.account IN ('food', 'tea') AND l.caterer_id IS NOT NULL), 0) AS consumed,
+              coalesce(-sum(l.amount_paise) FILTER (WHERE l.account IN ('food', 'tea') AND t.type = 'lapse'), 0) AS lapsed,
+              coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'meeting'), 0) AS meetings
          FROM ledger_entries l JOIN transactions t ON t.id = l.transaction_id
-        WHERE l.account <> 'outstanding'
+        WHERE l.account IN ('food', 'tea', 'meeting')
           AND l.business_date >= date_trunc('month', $1::date)
           AND l.business_date < date_trunc('month', $2::date) + interval '1 month'
         GROUP BY 1
@@ -119,6 +144,7 @@ export async function summaryReport(db: Db, { from, to }: Period): Promise<Summa
        SELECT wallet_month AS month, sum(food_paise + tea_paise) AS amount FROM employee_accounts GROUP BY 1
      )
      SELECT ledger.month, credited AS "creditedPaise", consumed AS "consumedPaise", lapsed AS "lapsedPaise",
+            meetings AS "meetingPaise",
             coalesce(wallets.amount, 0) AS "inWalletsPaise",
             credited = consumed + lapsed + coalesce(wallets.amount, 0) AS balanced
        FROM ledger LEFT JOIN wallets USING (month) ORDER BY month`, [from, to]);
@@ -138,25 +164,8 @@ export async function outstandingReport(db: Db, { from, to, catererId }: Period)
            FROM ledger_entries l
           WHERE l.employee_id = o.employee_id AND l.caterer_id = o.caterer_id AND l.account = 'outstanding' AND l.business_date BETWEEN $1 AND $2
        ) p
-      WHERE NOT e.is_meeting AND ($3::bigint IS NULL OR o.caterer_id = $3) AND (p.added <> 0 OR p.collected <> 0 OR o.balance_paise <> 0)
+      WHERE ($3::bigint IS NULL OR o.caterer_id = $3) AND (p.added <> 0 OR p.collected <> 0 OR o.balance_paise <> 0)
       ORDER BY o.balance_paise DESC, lower(e.name), o.caterer_id`, [from, to, catererId ?? null]);
-  return rows;
-}
-
-/** Every charge and cancellation on meeting accounts. It adds up to the "Meetings" part of caterer payable. */
-export async function meetingReport(db: Db, { from, to, catererId }: Period): Promise<MeetingRow[]> {
-  const { rows } = await db.query<MeetingRow>(
-    `SELECT t.id, t.business_date AS date, ${PERSON} AS account, c.business_name AS "catererName",
-            o.meeting_name AS "meetingName", o.deliver_to AS "deliverTo", t.type = 'refund' AS cancelled,
-            (SELECT string_agg(i.name || ' × ' || i.quantity, ', ' ORDER BY i.id) FROM order_items i WHERE i.order_id = o.id) AS items,
-            (SELECT sum(amount_paise)::bigint FROM ledger_entries
-              WHERE transaction_id = t.id AND account = 'outstanding' AND category IS NOT NULL) AS "amountPaise"
-       FROM transactions t
-       JOIN employees e ON e.user_id = t.employee_id AND e.is_meeting
-       JOIN orders o ON o.id = t.order_id
-       JOIN caterers c ON c.user_id = t.caterer_id
-      WHERE t.business_date BETWEEN $1 AND $2 AND ($3::bigint IS NULL OR t.caterer_id = $3)
-      ORDER BY t.business_date, t.id`, [from, to, catererId ?? null]);
   return rows;
 }
 
@@ -173,6 +182,7 @@ export async function transactionsReport(db: Db, q: TransactionsFilter, pageSize
     `SELECT count(DISTINCT t.id) AS total,
             coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'food'), 0) AS "foodPaise",
             coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'tea'), 0) AS "teaPaise",
+            coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'meeting'), 0) AS "meetingPaise",
             coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'outstanding' AND l.category IS NOT NULL), 0) AS "outstandingPaise",
             coalesce(-sum(l.amount_paise) FILTER (WHERE l.account = 'outstanding' AND l.category IS NULL), 0) AS "collectedPaise"
        FROM transactions t JOIN employees e ON e.user_id = t.employee_id LEFT JOIN ledger_entries l ON l.transaction_id = t.id

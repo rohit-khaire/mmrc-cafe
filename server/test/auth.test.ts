@@ -154,40 +154,6 @@ describe('passwords', () => {
   });
 });
 
-describe('the super admin’s email', () => {
-  const asHr = async () => {
-    await seedAdmin(t.db.pool);
-    const res = await login({ role: 'super_admin', username: 'admin', password: 'admin' });
-    return { first: res.body.user, hr: apiClient(t.app, cookieOf(res).split(';')[0]!) };
-  };
-  const employee = { name: 'Admin Officer', employeeCode: 'M-9', designation: 'Officer', department: 'Administration', username: 'officer', password: 'officer-pass', email: 'officer@example.com' };
-
-  test('is empty until set, and stays after it is saved', async () => {
-    const { first, hr } = await asHr();
-    expect(first.email).toBeNull();
-    await hr.post('/admin/email', { email: '  hr@example.com ' }).expect(204);
-    expect((await hr.get('/auth/me')).body.user.email).toBe('hr@example.com');
-    expect((await login({ role: 'super_admin', username: 'admin', password: 'admin' })).body.user.email).toBe('hr@example.com');
-  });
-
-  test('must be a valid address, and cannot be emptied', async () => {
-    const { hr } = await asHr();
-    await hr.post('/admin/email', { email: 'hr@example.com' }).expect(204);
-    for (const email of [undefined, '', '   ', 'not-an-address']) {
-      const res = await hr.post('/admin/email', { email });
-      expect([res.status, Object.keys(res.body.fields)], String(email)).toEqual([400, ['email']]);
-    }
-    expect((await hr.get('/auth/me')).body.user.email).toBe('hr@example.com');
-  });
-
-  test('may be the same as their own employee login, whichever is saved first', async () => {
-    const { hr } = await asHr();
-    await hr.post('/admin/email', { email: 'OFFICER@example.com' }).expect(204);
-    await hr.post('/admin/employees', employee).expect(200);
-    await hr.post('/admin/email', { email: employee.email }).expect(204);
-  });
-});
-
 test('an unknown API address gives a JSON 404', async () => {
   const res = await (await t.as(asha)).get('/nothing-here');
   expect([res.status, res.body.code]).toEqual([404, 'NOT_FOUND']);

@@ -6,7 +6,6 @@ import { ApiFailure } from './api.ts';
 import { App } from './app.tsx';
 import { ToastProvider } from './ui/toast.tsx';
 import './index.css';
-import './pwa.ts';
 
 const client = new QueryClient({
   defaultOptions: {

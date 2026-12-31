@@ -19,8 +19,7 @@ const guarded = routes.filter((route) => route.access !== 'public');
 const address = (path: string) => path.replaceAll(/:\w+/g, '1');
 
 test('only login pages and the health check are public', () => {
-  expect(routes.filter((route) => route.access === 'public').map((route) => route.path)).toEqual(['/auth/captcha', '/auth/login', '/auth/me',
-    '/auth/options', '/auth/microsoft/start', '/auth/microsoft/callback', '/auth/microsoft/demo', '/health']);
+  expect(routes.filter((route) => route.access === 'public').map((route) => route.path)).toEqual(['/auth/captcha', '/auth/login', '/auth/me', '/health']);
 });
 
 test('the health check says only whether the app and database work', async () => {

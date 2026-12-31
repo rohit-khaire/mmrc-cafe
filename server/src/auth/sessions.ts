@@ -7,6 +7,7 @@ const MINUTE = 60_000;
 /** How long a sign-in lasts after it was last used. */
 export const SESSION_LIFE: Record<Role, number> = {
   employee: 30 * 24 * 60 * MINUTE,
+  meeting: 30 * 24 * 60 * MINUTE,
   caterer: 12 * 60 * MINUTE,
   super_admin: 30 * MINUTE,
 };
@@ -42,9 +43,6 @@ export async function readSession(db: Db, token: string, now: Date, idle: boolea
 }
 
 export async function endSessions(db: Db, userId: number, exceptToken?: string): Promise<void> {
-  await db.query(`DELETE FROM push_subscriptions WHERE user_id = $1 AND session_hash IS DISTINCT FROM $2`, [
-    userId, exceptToken ? hashToken(exceptToken) : null,
-  ]);
   await db.query(`DELETE FROM sessions WHERE user_id = $1 AND token_hash IS DISTINCT FROM $2`, [
     userId, exceptToken ? hashToken(exceptToken) : null,
   ]);

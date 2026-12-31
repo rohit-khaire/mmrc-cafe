@@ -53,11 +53,12 @@ export const dailyMenuRoutes: Route[] = [
         return readToday(tx, user.id, date);
       });
       deps.events.publish({ role: 'employee' }, ['menu']);
+      deps.events.publish({ role: 'meeting' }, ['menu']);
       return saved;
     },
   },
   {
-    method: 'get', path: '/employee/menu', access: 'employee',
+    method: 'get', path: '/employee/menu', access: ['employee', 'meeting'],
     async run({ deps, now }): Promise<EmployeeMenu[]> {
       const { rows } = await deps.pool.query<TodayItem & { catererId: number; catererName: string }>(
         `SELECT ${ITEM}, m.caterer_id AS "catererId", c.business_name AS "catererName"

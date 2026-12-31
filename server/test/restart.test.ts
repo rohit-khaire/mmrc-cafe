@@ -15,7 +15,7 @@ beforeEach(async () => {
   const catererId = await makeCaterer(t.db.pool);
   const menu = await openCafe(t, catererId, [{ name: 'Tea', category: 'tea', price: 1000 }]);
   const caterer = await t.as(catererId);
-  await caterer.post('/caterer/requests', { employeeId, items: [{ menuItemId: menu.Tea, quantity: 3 }], clientKey: crypto.randomUUID(), peonName: 'Raju' }).expect(200);
+  await caterer.post('/caterer/requests', { employeeId, peonName: 'Ramesh', items: [{ menuItemId: menu.Tea, quantity: 3 }], clientKey: crypto.randomUUID() }).expect(200);
 });
 
 /** Starts the server's timed work with its own database connections, as a restarted process has. */

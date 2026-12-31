@@ -26,7 +26,7 @@ export interface Ctx {
 export interface Route {
   method: 'get' | 'post' | 'put' | 'patch' | 'delete';
   path: string;
-  access: Role | 'signed_in' | 'public';
+  access: Role | readonly Role[] | 'signed_in' | 'public';
   run(ctx: Ctx): unknown;
 }
 

@@ -22,15 +22,13 @@ export async function audit(tx: Tx, actorId: number, action: string, entityId: n
   ]);
 }
 
-const EMAIL_TAKEN = 'This email already belongs to another employee or vendor. Check the Deleted list too.';
-
 const TAKEN: Record<string, [string, string]> = {
   users_username_key: ['username', 'This username is already taken'],
-  users_email_key: ['email', EMAIL_TAKEN],
   employees_code_key: ['employeeCode', 'Another employee already has this ID'],
+  employees_email_key: ['email', 'Another employee already has this email'],
 };
 
-/** Explains a duplicate username, email or employee ID beside the right form field. */
+/** Explains a duplicate username or employee ID beside the right form field. */
 export async function explainDuplicates<T>(work: Promise<T>): Promise<T> {
   try {
     return await work;
@@ -41,53 +39,33 @@ export async function explainDuplicates<T>(work: Promise<T>): Promise<T> {
   }
 }
 
-/**
- * The index on users.email can't see an address that migration 003 left out as a duplicate, so this
- * also looks at the addresses on file. Someone who already has an address may keep it.
- */
-export async function refuseUsedEmail(tx: Tx, email: string, id: number): Promise<void> {
-  const { rows } = await tx.query<{ user_id: number }>(
-    `SELECT user_id FROM employees WHERE lower(email) = lower($1)
-     UNION ALL SELECT user_id FROM caterers WHERE lower(email) = lower($1)`,
-    [email],
-  );
-  if (rows.length > 0 && !rows.some((row) => row.user_id === id)) {
-    throw new AppError(409, 'TAKEN', EMAIL_TAKEN, { fields: { email: EMAIL_TAKEN } });
-  }
-}
-
-export async function insertUser(tx: Tx, role: Role, username: string, password: string, email: string, now: Date): Promise<number> {
+export async function insertUser(tx: Tx, role: Role, username: string, password: string, now: Date): Promise<number> {
   const { rows } = await tx.query<{ id: number }>(
-    `INSERT INTO users (role, username, password_hash, email, created_at) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-    [role, username, await hash(password), email, now],
+    `INSERT INTO users (role, username, password_hash, created_at) VALUES ($1, $2, $3, $4) RETURNING id`,
+    [role, username, await hash(password), now],
   );
   return rows[0]!.id;
 }
 
-/**
- * Changes the login. A new password signs the person out everywhere. So does a new email on a login
- * linked to Microsoft, and the link is dropped. Returns whether they were signed out.
- */
-export async function updateUser(tx: Tx, id: number, role: Role, username: string, password: string | undefined, email: string): Promise<boolean> {
-  const { rows } = await tx.query<{ unlink: boolean }>(
-    `SELECT microsoft_id IS NOT NULL AND lower(email) IS DISTINCT FROM lower($3) AS unlink FROM users WHERE id = $1 AND role = $2`,
-    [id, role, email],
+const ROLE_LABEL: Record<Role, string> = {
+  employee: 'Employee',
+  meeting: 'Meeting account',
+  caterer: 'Vendor',
+  super_admin: 'Admin',
+};
+
+/** Changes the login. A new password signs the person out everywhere. */
+export async function updateUser(tx: Tx, id: number, role: Role, username: string, password: string | undefined): Promise<void> {
+  const { rowCount } = await tx.query(
+    `UPDATE users SET username = $3, password_hash = coalesce($4, password_hash) WHERE id = $1 AND role = $2`,
+    [id, role, username, password ? await hash(password) : null],
   );
-  if (!rows[0]) throw notFound(role === 'employee' ? 'Employee' : 'Vendor');
-  const { unlink } = rows[0];
-  await tx.query(
-    `UPDATE users SET username = $2, password_hash = coalesce($3, password_hash), email = $4,
-            microsoft_id = CASE WHEN $5 THEN NULL ELSE microsoft_id END
-      WHERE id = $1`,
-    [id, username, password ? await hash(password) : null, email, unlink],
-  );
-  const signOut = Boolean(password) || unlink;
-  if (signOut) await endSessions(tx, id);
-  return signOut;
+  if (!rowCount) throw notFound(ROLE_LABEL[role]);
+  if (password) await endSessions(tx, id);
 }
 
 export async function setActive(tx: Tx, id: number, role: Role, active: boolean): Promise<void> {
   const { rowCount } = await tx.query(`UPDATE users SET is_active = $3 WHERE id = $1 AND role = $2`, [id, role, active]);
-  if (!rowCount) throw notFound(role === 'employee' ? 'Employee' : 'Vendor');
+  if (!rowCount) throw notFound(ROLE_LABEL[role]);
   if (!active) await endSessions(tx, id);
 }

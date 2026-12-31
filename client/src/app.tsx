@@ -23,7 +23,7 @@ export function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/caterer/*" element={<RequireRole role="caterer"><CatererPages /></RequireRole>} />
         <Route path="/admin/*" element={<RequireRole role="super_admin"><AdminPages /></RequireRole>} />
-        <Route element={<RequireRole role="employee"><EmployeeLayout /></RequireRole>}>
+        <Route element={<RequireRole role={['employee', 'meeting']}><EmployeeLayout /></RequireRole>}>
           <Route index element={<Home />} />
           <Route path="cart" element={<CartPage />} />
           <Route path="orders" element={<Orders />} />

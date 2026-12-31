@@ -7,7 +7,7 @@ import { Card, Empty, Loaded, Notice, PageTitle } from '../ui/display.tsx';
 import { useToast } from '../ui/toast.tsx';
 import { readCart, useCart } from './cart.tsx';
 import { useMenu } from './Home.tsx';
-import { PayBreakdown, readyToPay, usePayment, useWallet } from './wallet.tsx';
+import { owedFor, PayBreakdown, usePayment, useWallet } from './wallet.tsx';
 
 /** The cart of every open caterer. Each caterer gets a separate order. */
 export function Checkout({ menus }: { menus: EmployeeMenu[] }) {
@@ -27,10 +27,11 @@ function CatererCart({ menu, named }: { menu: EmployeeMenu; named: boolean }) {
   const wallet = useWallet().data;
   const navigate = useNavigate();
   const toast = useToast();
-  const { busy, message, agreed, setAgreed, meetingName, setMeetingName, pay } = usePayment();
+  const { busy, message, agreed, setAgreed, pay } = usePayment();
   const { available, gone, amounts, total } = readCart(cart.lines, menu);
   const [typedPlace, setPlace] = useState<string | null>(null);
   const place = typedPlace ?? wallet?.lastDeliverTo ?? '';
+  const owed = wallet ? owedFor(wallet, amounts) : 0;
 
   const order = async () => {
     const receipt = await pay('/employee/orders', {
@@ -66,9 +67,9 @@ function CatererCart({ menu, named }: { menu: EmployeeMenu; named: boolean }) {
       {available.length > 0 && wallet && (
         <div className="mt-4 space-y-4">
           <Field label="Deliver to" placeholder="Cabin or desk, and floor" maxLength={120} value={place} onChange={(e) => setPlace(e.target.value)} />
-          <PayBreakdown wallet={wallet} amounts={amounts} agreed={agreed} onAgree={setAgreed} meetingName={meetingName} onMeetingName={setMeetingName} />
+          <PayBreakdown wallet={wallet} amounts={amounts} agreed={agreed} onAgree={setAgreed} />
           {message}
-          <Button wide className="min-h-12 text-base" busy={busy} disabled={!place.trim() || !readyToPay(wallet, amounts, agreed, meetingName)} onClick={order}>Pay {formatINR(total)}</Button>
+          <Button wide className="min-h-12 text-base" busy={busy} disabled={!place.trim() || agreed < owed} onClick={order}>Pay {formatINR(total)}</Button>
           {!place.trim() && <p className="text-center text-sm text-muted">Enter where to deliver before paying.</p>}
         </div>
       )}

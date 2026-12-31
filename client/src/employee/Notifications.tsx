@@ -9,7 +9,7 @@ import { AmountBlocks, Badge, Card, Empty, Loaded, Notice, PageTitle } from '../
 import { showWhen } from '../ui/format.ts';
 import { useToast } from '../ui/toast.tsx';
 import { useRequests } from './Layout.tsx';
-import { PayBreakdown, readyToPay, useWallet } from './wallet.tsx';
+import { owedFor, PayBreakdown, useWallet } from './wallet.tsx';
 
 const RESULT: Record<Exclude<RequestStatus, 'pending'>, { tone: 'food' | 'due' | 'wait' | 'plain'; text: string }> = {
   accepted: { tone: 'food', text: 'Accepted' },
@@ -41,8 +41,10 @@ export function Notifications() {
                         <div>
                           <Badge tone={result.tone}>{result.text}</Badge>
                           <p className="mt-1.5">{request.items.filter((item) => item.quantity > 0).map((item) => `${item.name} × ${item.quantity}`).join(', ')}</p>
-                          <p className="text-sm text-muted">{request.catererName} · {showWhen(request.createdAt)}</p>
-                          {request.peonName && <p className="text-sm text-muted break-words">Peon: {request.peonName}</p>}
+                          <p className="text-sm text-muted">
+                            {request.catererName} · {showWhen(request.createdAt)}
+                            {request.peonName && ` · Collected by ${request.peonName}`}
+                          </p>
                           {request.declineReason && <p className="text-sm text-muted">Your reason: {request.declineReason}</p>}
                         </div>
                         <p className={`text-lg font-bold ${request.status === 'declined' || request.status === 'withdrawn' ? 'text-muted line-through' : ''}`}>{formatINR(request.foodPaise + request.teaPaise)}</p>
@@ -64,14 +66,13 @@ function OpenRequest({ request }: { request: RequestView }) {
   const toast = useToast();
   const { busy, error, run } = useAction();
   const [agreed, setAgreed] = useState(0);
-  const [meetingName, setMeetingName] = useState('');
   const [open, setOpen] = useState<'modify' | 'decline' | null>(null);
   const amounts = { food: request.foodPaise, tea: request.teaPaise };
   const total = amounts.food + amounts.tea;
   const refresh = () => { for (const queryKey of [['requests'], ['wallet'], ['history']]) void client.invalidateQueries({ queryKey }); };
 
   const accept = async () => {
-    const ok = await run(() => post<PaymentResult>(`/employee/requests/${request.id}/accept`, { expectedTotalPaise: total, agreedOutstandingPaise: agreed, meetingName: meetingName.trim() || undefined }));
+    const ok = await run(() => post<PaymentResult>(`/employee/requests/${request.id}/accept`, { expectedTotalPaise: total, agreedOutstandingPaise: agreed }));
     refresh();
     if (ok) toast(`${formatINR(total)} paid to ${request.catererName}.`);
   };
@@ -83,7 +84,7 @@ function OpenRequest({ request }: { request: RequestView }) {
         <div>
           <p className="text-lg font-bold">{request.catererName} asks for {formatINR(total)}</p>
           <p className="text-sm text-muted">{showWhen(request.createdAt)}</p>
-          {request.peonName && <p className="text-sm break-words">Peon: {request.peonName}</p>}
+          {request.peonName && <p className="mt-1 text-sm">Ordered/collected by: <b>{request.peonName}</b></p>}
         </div>
         <AmountBlocks food={amounts.food} tea={amounts.tea} />
       </div>
@@ -102,10 +103,10 @@ function OpenRequest({ request }: { request: RequestView }) {
         <p className="mb-3 rounded-xl bg-wash px-4 py-2.5 text-sm">You changed this from {formatINR(request.originalTotalPaise)} to <b>{formatINR(total)}</b>: “{request.modifyReason}”. Accept it to pay the new amount.</p>
       )}
       <Notice tone="wait" className="mb-4">If you don't answer, {formatINR(total)} is debited automatically at 7:00 PM {dueToday ? 'today' : 'tomorrow'}.</Notice>
-      {wallet && <PayBreakdown wallet={wallet} amounts={amounts} agreed={agreed} onAgree={setAgreed} meetingName={meetingName} onMeetingName={setMeetingName} />}
+      {wallet && <PayBreakdown wallet={wallet} amounts={amounts} agreed={agreed} onAgree={setAgreed} />}
       {error && <Notice tone="due" className="mt-3">{error.message}</Notice>}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Button className="col-span-2" busy={busy} disabled={!wallet || !readyToPay(wallet, amounts, agreed, meetingName)} onClick={accept}>Accept and pay {formatINR(total)}</Button>
+        <Button className="col-span-2" busy={busy} disabled={!wallet || agreed < owedFor(wallet, amounts)} onClick={accept}>Accept and pay {formatINR(total)}</Button>
         <Button kind="plain" onClick={() => setOpen('modify')}>Modify</Button>
         <Button kind="danger" onClick={() => setOpen('decline')}>Decline</Button>
       </div>

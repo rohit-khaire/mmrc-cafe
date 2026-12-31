@@ -1,6 +1,6 @@
 import { istDate, type Amounts, type Category, type OrderSource, type PaymentResult, type Split } from '@mmrc/shared';
 import type { Db, Tx } from '../db.ts';
-import { AppError, conflict } from '../errors.ts';
+import { conflict } from '../errors.ts';
 import { charge, type Account, type PaymentType } from '../money/accounts.ts';
 
 export interface PricedLine {
@@ -48,7 +48,6 @@ export interface PaidOrderInput {
   amounts: Amounts;
   lines?: PricedLine[];
   deliverTo?: string;
-  meetingName?: string;
   clientKey?: string;
   agreedOutstandingPaise: number | null;
   now: Date;
@@ -58,18 +57,12 @@ export interface PaidOrderInput {
 export async function createPaidOrder(
   tx: Tx, account: Account, input: PaidOrderInput,
 ): Promise<{ orderId: number; transactionId: number; split: Split }> {
-  const meetingName = account.isMeeting ? input.meetingName || null : null;
-  // Only the 7 PM debit may go without a name: nobody is there to type one.
-  if (account.isMeeting && !meetingName && input.type !== 'auto_debit') {
-    const message = 'Enter the meeting name. Nothing was charged.';
-    throw new AppError(400, 'MEETING_NAME', message, { fields: { meetingName: message } });
-  }
   const { rows } = await tx.query<{ id: number }>(
-    `INSERT INTO orders (caterer_id, employee_id, source, status, food_paise, tea_paise, deliver_to, placed_at, meeting_name)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+    `INSERT INTO orders (caterer_id, employee_id, source, status, food_paise, tea_paise, deliver_to, placed_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
     [
       input.catererId, account.employeeId, input.source, input.source === 'cabin' ? 'placed' : 'completed',
-      input.amounts.food, input.amounts.tea, input.deliverTo ?? null, input.now, meetingName,
+      input.amounts.food, input.amounts.tea, input.deliverTo ?? null, input.now,
     ],
   );
   const orderId = rows[0]!.id;
@@ -86,9 +79,11 @@ export async function createPaidOrder(
 export async function readReceipt(db: Db, transactionId: number): Promise<PaymentResult> {
   const { rows } = await db.query(
     `SELECT o.id AS "orderId", o.food_paise AS food, o.tea_paise AS tea, t.created_at AS "paidAt", c.business_name AS "catererName",
-            e.user_id AS "employeeId", e.name, e.designation, e.department,
+            e.user_id AS "employeeId", e.name, e.designation, e.department, e.is_meeting AS "isMeeting",
             coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'outstanding' AND l.category = 'food'), 0) AS "owedFood",
-            coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'outstanding' AND l.category = 'tea'), 0) AS "owedTea"
+            coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'outstanding' AND l.category = 'tea'), 0) AS "owedTea",
+            coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'meeting' AND l.category = 'food'), 0) AS "meetingFood",
+            coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'meeting' AND l.category = 'tea'), 0) AS "meetingTea"
        FROM transactions t
        JOIN orders o ON o.id = t.order_id
        JOIN caterers c ON c.user_id = t.caterer_id
@@ -99,11 +94,11 @@ export async function readReceipt(db: Db, transactionId: number): Promise<Paymen
   return {
     orderId: row.orderId, transactionId, foodPaise: row.food, teaPaise: row.tea,
     split: {
-      wallet: { food: row.food - row.owedFood, tea: row.tea - row.owedTea },
+      wallet: { food: row.food - row.owedFood - row.meetingFood, tea: row.tea - row.owedTea - row.meetingTea },
       outstanding: { food: row.owedFood, tea: row.owedTea },
       outstandingTotal: row.owedFood + row.owedTea,
     },
     paidAt: row.paidAt.toISOString(), catererName: row.catererName,
-    employee: { id: row.employeeId, name: row.name, designation: row.designation, department: row.department },
+    employee: { id: row.employeeId, name: row.name, designation: row.designation, department: row.department, isMeeting: row.isMeeting },
   };
 }

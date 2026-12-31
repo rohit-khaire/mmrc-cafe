@@ -7,9 +7,10 @@ const COMPARE = `
     SELECT employee_id, 'food' AS account, 0::bigint AS caterer_id, food_paise AS amount FROM employee_accounts
     UNION ALL SELECT employee_id, 'tea', 0, tea_paise FROM employee_accounts
     UNION ALL SELECT employee_id, 'outstanding', caterer_id, balance_paise FROM outstanding_balances
+    UNION ALL SELECT employee_id, 'meeting', caterer_id, balance_paise FROM meeting_balances
   ), ledger AS (
     SELECT employee_id, account::text AS account,
-           CASE WHEN account = 'outstanding' THEN caterer_id ELSE 0 END AS caterer_id, sum(amount_paise)::bigint AS amount
+           CASE WHEN account IN ('outstanding', 'meeting') THEN caterer_id ELSE 0 END AS caterer_id, sum(amount_paise)::bigint AS amount
       FROM ledger_entries GROUP BY 1, 2, 3
   )
   SELECT employee_id AS "employeeId", e.name, account,

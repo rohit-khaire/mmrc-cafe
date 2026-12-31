@@ -3,7 +3,7 @@ import { hash, verify } from '@node-rs/argon2';
 import { parseCookie, stringifySetCookie } from 'cookie';
 import type { Request, Response } from 'express';
 import svgCaptcha from 'svg-captcha';
-import { changeEmailBody, changePasswordBody, loginBody, type SessionUser } from '@mmrc/shared';
+import { changePasswordBody, loginBody, type SessionUser } from '@mmrc/shared';
 import { withTx, type Db } from '../db.ts';
 import type { Deps } from '../deps.ts';
 import { AppError } from '../errors.ts';
@@ -18,7 +18,7 @@ const MAX_FAILURES = { fromOneAddress: 5, fromAnywhere: 25 };
 
 export const readToken = (req: Request) => parseCookie(req.headers.cookie ?? '')[COOKIE] ?? '';
 
-export function setSessionCookie(deps: Deps, res: Response, token: string, maxAgeMs: number): void {
+export function setCookie(deps: Deps, res: Response, token: string, maxAgeMs: number): void {
   res.append('Set-Cookie', stringifySetCookie({
     name: COOKIE, value: token, httpOnly: true, sameSite: 'lax', path: '/',
     secure: deps.config.publicUrl.startsWith('https:'), maxAge: Math.floor(maxAgeMs / 1000),
@@ -26,15 +26,12 @@ export function setSessionCookie(deps: Deps, res: Response, token: string, maxAg
 }
 
 async function describeUser(db: Db, user: AuthUser): Promise<SessionUser> {
-  const { rows } = await db.query<{ name: string; email: string | null }>(
+  const { rows } = await db.query<{ name: string }>(
     `SELECT coalesce((SELECT name FROM employees WHERE user_id = $1),
-                     (SELECT business_name FROM caterers WHERE user_id = $1), 'HR') AS name,
-            (SELECT email FROM users WHERE id = $1) AS email`,
+                     (SELECT business_name FROM caterers WHERE user_id = $1), 'HR') AS name`,
     [user.id],
   );
-  const { name, email } = rows[0]!;
-  const session = { id: user.id, role: user.role, username: user.username, name, mustChangePassword: user.mustChangePassword };
-  return user.role === 'super_admin' ? { ...session, email } : session;
+  return { id: user.id, role: user.role, username: user.username, name: rows[0]!.name, mustChangePassword: user.mustChangePassword };
 }
 
 async function isPaused(db: Db, keys: [string, number][], now: Date): Promise<boolean> {
@@ -98,7 +95,7 @@ export const authRoutes: Route[] = [
         throw new AppError(401, 'LOGIN_FAILED', 'The username or password is not right for this section.');
       }
       await deps.pool.query(`DELETE FROM login_attempts WHERE key = ANY($1)`, [keys.map(([key]) => key)]);
-      setSessionCookie(deps, res, await createSession(deps.pool, user.id, now), SESSION_LIFE.employee);
+      setCookie(deps, res, await createSession(deps.pool, user.id, now), SESSION_LIFE.employee);
       return { user: await describeUser(deps.pool, user) };
     },
   },
@@ -110,9 +107,8 @@ export const authRoutes: Route[] = [
   {
     method: 'post', path: '/auth/logout', access: 'signed_in',
     async run({ deps, req, res }) {
-      await deps.pool.query(`DELETE FROM push_subscriptions WHERE session_hash = $1`, [hashToken(readToken(req))]);
       await deps.pool.query(`DELETE FROM sessions WHERE token_hash = $1`, [hashToken(readToken(req))]);
-      setSessionCookie(deps, res, '', 0);
+      setCookie(deps, res, '', 0);
     },
   },
   {
@@ -129,17 +125,6 @@ export const authRoutes: Route[] = [
         await tx.query(`UPDATE users SET password_hash = $2, must_change_password = false WHERE id = $1`, [user.id, next]);
         await endSessions(tx, user.id, readToken(req));
       });
-    },
-  },
-  {
-    // HR's own address. It may match their employee login, so the unique index leaves super admins out.
-    method: 'post', path: '/admin/email', access: 'super_admin',
-    async run(ctx) {
-      const { email } = readBody(ctx, changeEmailBody);
-      await ctx.deps.pool.query(
-        `UPDATE users SET email = $2,
-                microsoft_id = CASE WHEN lower(email) IS DISTINCT FROM lower($2) THEN NULL ELSE microsoft_id END
-          WHERE id = $1`, [ctx.user.id, email]);
     },
   },
 ];

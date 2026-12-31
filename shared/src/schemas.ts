@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_AMOUNT_PAISE, officialDepartment } from './constants.ts';
+import { DEPARTMENTS, MAX_AMOUNT_PAISE, type Department } from './constants.ts';
 
 const required = (label: string, max: number) =>
   z.string({ error: `${label} is required` }).trim().min(1, `${label} is required`).max(max, `${label} is too long`);
@@ -7,17 +7,8 @@ const optional = (label: string, max: number) =>
   z.string().trim().max(max, `${label} is too long`).nullish().transform((value) => value || null);
 const text = (label: string, max: number) => z.string().trim().max(max, `${label} is too long`).default('');
 
-// Must be on the official list, and is saved as spelled there.
-const department = required('Department', 80).transform((value, ctx) => {
-  const official = value && officialDepartment(value); // empty is already reported as required
-  if (official !== null) return official;
-  ctx.addIssue({ code: 'custom', message: `"${value}" is not on the department list` });
-  return z.NEVER;
-});
-
 const id = z.number().int().positive();
 const clientKey = z.uuid();
-const meetingName = z.string().trim().max(120, 'Meeting name is too long').optional();
 const reason = required('A reason', 300);
 const amount = z
   .number()
@@ -35,13 +26,11 @@ const category = z.enum(['food', 'tea'], { error: 'Choose Food or Tea' });
 const username = z
   .string({ error: 'Username is required' })
   .trim()
-  .min(1, 'Username is required')
   .min(3, 'Username needs at least 3 characters')
   .max(60, 'Username is too long')
   .regex(/^[A-Za-z0-9._@-]+$/, 'Username can use letters, numbers and . _ - @');
 const password = z
   .string({ error: 'Password is required' })
-  .min(1, 'Password is required')
   .min(8, 'Password needs at least 8 characters')
   .max(128, 'Password is too long');
 const email = z
@@ -51,55 +40,72 @@ const email = z
   .max(200, 'Email is too long')
   .pipe(z.email('Enter a valid email address'));
 
-const monthlyAmount = z
-  .number({ error: 'Enter an amount, such as 1000 or 0' })
-  .int()
-  .min(0)
-  .max(MAX_AMOUNT_PAISE, 'The most you can enter is ₹10,000');
-export const allowanceMonth = z.string({ error: 'Choose a month' }).regex(/^[1-9]\d{3}-(0[1-9]|1[0-2])$/, 'Choose a month');
-/** The monthly Food and Tea amounts from a future month ('YYYY-MM') on. */
-export const allowanceBody = z.object({ month: allowanceMonth, foodPaise: monthlyAmount, teaPaise: monthlyAmount });
-
 export const loginBody = z.object({
-  role: z.enum(['employee', 'caterer', 'super_admin']),
+  role: z.enum(['employee', 'meeting', 'caterer', 'super_admin']),
   username: required('Username', 60),
   password: z.string({ error: 'Password is required' }).min(1, 'Password is required').max(128),
   captchaId: z.uuid(),
   captchaText: required('The captcha', 20),
 });
 export const changePasswordBody = z.object({ current: z.string().min(1, 'Enter your current password').max(128), next: password });
-export const changeEmailBody = z.object({ email });
 
-const employeeFields = z.object({
+const DEPARTMENT_LOOKUP = new Map<string, Department>(
+  DEPARTMENTS.map((dept) => [dept.toLowerCase(), dept]),
+);
+const department = z
+  .string({ error: 'Department is required' })
+  .trim()
+  .transform((value, ctx) => {
+    if (!value) {
+      ctx.addIssue({ code: 'custom', message: 'Department is required' });
+      return z.NEVER;
+    }
+    const match = DEPARTMENT_LOOKUP.get(value.toLowerCase());
+    if (!match) {
+      ctx.addIssue({ code: 'custom', message: `Invalid department "${value}". Choose one of the allowed departments.` });
+      return z.NEVER;
+    }
+    return match;
+  });
+
+const employeeBaseBody = z.object({
   name: required('Name', 120),
   employeeCode: optional('Employee ID', 40),
-  /** "No MMRC ID" is ticked: the server makes the ID from the name and ignores employeeCode. */
-  noMmrcId: z.boolean().default(false),
-  designation: required('Designation', 80),
+  designation: text('Designation', 80),
   department,
   email,
   isSodexo: z.boolean().default(false),
   username,
   password,
 });
-const hasCode = (body: { noMmrcId: boolean; employeeCode: string | null }) => body.noMmrcId || Boolean(body.employeeCode);
-const codeRule = {
-  path: ['employeeCode'], error: 'Employee ID is required',
-  // Also checked when other fields are wrong, so every fault is listed together.
-  when: ({ value }: { value: unknown }) => typeof value === 'object' && value !== null,
-};
-/** When adding only: what HR gives a new joinee as the first credit, in place of the monthly amounts. */
-const newJoinee = z.object({ foodPaise: monthlyAmount, teaPaise: monthlyAmount }).optional();
-export const employeeCreateBody = employeeFields
+export const allowanceUpdateBody = z.object({
+  foodPaise: amount,
+  teaPaise: amount,
+});
+
+export const employeeCreateBody = employeeBaseBody
   .extend({
-    newJoinee,
-    /** A meeting refreshment account. Chosen when it is created and never changed. */
-    isMeeting: z.boolean().default(false),
+    initialAllowance: z.object({ foodPaise: amount, teaPaise: amount }).optional(),
   })
-  .refine(hasCode, codeRule)
-  .refine((body) => !body.isMeeting || (!body.isSodexo && !body.newJoinee), { path: ['isMeeting'], error: 'A meeting account gets no wallet money' })
-  .refine((body) => !body.isSodexo || !body.newJoinee?.foodPaise, { path: ['newJoinee', 'foodPaise'], error: 'Food is ₹0 for Sodexo' });
-export const employeeUpdateBody = employeeFields.extend({ password: password.optional() }).refine(hasCode, codeRule);
+  .superRefine((body, ctx) => {
+    if (!body.initialAllowance) return;
+    if (body.isSodexo && body.initialAllowance.foodPaise > 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['initialAllowance', 'foodPaise'],
+        message: 'Sodexo employees receive Tea allowance only (Food must be ₹0)',
+      });
+    }
+  });
+export const employeeUpdateBody = employeeBaseBody.extend({ password: password.optional() });
+
+export const meetingCreateBody = z.object({
+  name: required('Meeting name', 120),
+  email,
+  username,
+  password,
+});
+export const meetingUpdateBody = meetingCreateBody.extend({ password: password.optional() });
 
 export const catererCreateBody = z.object({
   businessName: required('Business name', 120),
@@ -133,29 +139,21 @@ export const orderBody = z.object({
   /** The total shown to the employee. The server refuses to charge anything else. */
   expectedTotalPaise: z.number().int().positive(),
   agreedOutstandingPaise: z.number().int().min(0),
-  meetingName,
   clientKey,
 });
 export const counterPayBody = z
-  .object({ foodPaise: amount, teaPaise: amount, agreedOutstandingPaise: z.number().int().min(0), meetingName, clientKey })
+  .object({ foodPaise: amount, teaPaise: amount, agreedOutstandingPaise: z.number().int().min(0), clientKey })
   .refine((body) => body.foodPaise + body.teaPaise > 0, { error: 'Enter an amount', path: ['foodPaise'] });
 
 export const requestCreateBody = z.object({
   employeeId: id,
+  peonName: required('Peon name', 120),
   items: orderLines,
   clientKey,
-  peonName: required('Peon name', 60),
-});
-// Blank boxes are dropped, and the same name is kept once.
-export const helperNamesBody = z.object({
-  names: z.array(z.string().trim().max(60, 'Name is too long'))
-    .max(2, 'You can save up to 2 names')
-    .transform((names) => [...new Set(names.filter(Boolean))]),
 });
 export const requestAcceptBody = z.object({
   expectedTotalPaise: z.number().int().positive(),
   agreedOutstandingPaise: z.number().int().min(0),
-  meetingName,
 });
 export const requestModifyBody = z.object({ reason, items: z.array(z.object({ id, quantity })).min(1).max(50) });
 export const reasonBody = z.object({ reason });

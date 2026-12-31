@@ -7,7 +7,6 @@ import { Button, Choice } from '../ui/controls.tsx';
 import { ReasonDialog, useAction } from '../ui/dialog.tsx';
 import { AmountBlocks, Badge, Card, CategoryBadge, Empty, Loaded, Notice, PageTitle } from '../ui/display.tsx';
 import { showTime, showWhen } from '../ui/format.ts';
-import { deliveredText } from '../ui/OrderTrack.tsx';
 import { useActiveOrders } from './index.tsx';
 
 export function Notifications() {
@@ -55,7 +54,6 @@ function ActiveOrder({ order }: { order: OrderView }) {
         <div className="min-w-0">
           <p className="text-lg font-bold break-words">{order.employee.name}</p>
           <p className="text-sm text-muted">{personLine(order)}</p>
-          {order.isMeeting && <p className="text-sm font-semibold break-words">{order.meetingName ?? 'Meeting'}: MMRC pays, collect nothing</p>}
         </div>
         <div className="shrink-0 text-right">
           <Badge tone={out ? 'wait' : 'teal'}>{out ? 'Out for delivery' : 'New'}</Badge>
@@ -80,9 +78,7 @@ function ActiveOrder({ order }: { order: OrderView }) {
       {cancelling && (
         <ReasonDialog
           title={`Cancel order ${order.id}?`} action="Cancel order" placeholder="For example: poha is finished"
-          note={order.isMeeting
-            ? <>{formatINR(order.foodPaise + order.teaPaise)} comes off MMRC's bill. {order.employee.name} will see your reason.</>
-            : <>{formatINR(order.foodPaise + order.teaPaise)} goes back to {order.employee.name}, who will see your reason.</>}
+          note={<>{formatINR(order.foodPaise + order.teaPaise)} goes back to {order.employee.name}, who will see your reason.</>}
           onSubmit={async (reason) => { await post(`/caterer/orders/${order.id}/cancel`, { reason }); refresh(); }} onClose={() => setCancelling(false)}
         />
       )}
@@ -106,7 +102,7 @@ function CounterPayments() {
                     {payment.teaPaise > 0 && <div className="flex-1 bg-tea px-4 py-3"><p className="text-sm font-semibold">Tea</p><p className="text-3xl font-extrabold">{formatINR(payment.teaPaise)}</p></div>}
                   </div>
                   <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-                    <div className="min-w-0"><p className="truncate font-bold">{payment.employee.name}</p><p className="truncate text-sm text-muted">{payment.isMeeting ? 'Meeting account: MMRC pays' : personLine(payment)}</p></div>
+                    <div className="min-w-0"><p className="truncate font-bold">{payment.employee.name}</p><p className="truncate text-sm text-muted">{personLine(payment)}</p></div>
                     <p className="shrink-0 font-bold">{showTime(payment.placedAt)}</p>
                   </div>
                 </Card>
@@ -130,10 +126,12 @@ function DoneOrders() {
               <div key={order.id} className="flex items-start justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
                   <p className="font-semibold">{order.employee.name} <span className="font-normal text-muted">· order {order.id}</span></p>
-                  {order.isMeeting && <p className="text-sm font-semibold">{order.meetingName ?? 'Meeting'}: MMRC pays</p>}
                   <p className="text-sm">{order.items.map((item) => `${item.name} × ${item.quantity}`).join(', ')}</p>
-                  <p className="text-sm text-muted">{showWhen(order.deliveredAt ?? order.cancelledAt ?? order.placedAt)}{order.cancelReason && ` · ${order.cancelReason}`}</p>
-                  {order.deliveredByRole && <p className="text-sm text-muted">{deliveredText(order)}</p>}
+                  <p className="text-sm text-muted">
+                    {showWhen(order.deliveredAt ?? order.cancelledAt ?? order.placedAt)}
+                    {order.deliveredByRole && ` · Marked delivered by ${order.deliveredByRole === 'employee' ? 'Employee' : order.deliveredByRole === 'meeting' ? 'Meeting' : 'Caterer'}`}
+                    {order.cancelReason && ` · ${order.cancelReason}`}
+                  </p>
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="font-bold">{formatINR(order.foodPaise + order.teaPaise)}</p>

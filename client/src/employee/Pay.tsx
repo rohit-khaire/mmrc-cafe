@@ -7,7 +7,7 @@ import { api } from '../api.ts';
 import { Button, Choice, Field } from '../ui/controls.tsx';
 import { AmountBlocks, Card, Loaded, PageTitle } from '../ui/display.tsx';
 import { showDateTime } from '../ui/format.ts';
-import { PayBreakdown, readyToPay, usePayment, useWallet } from './wallet.tsx';
+import { owedFor, PayBreakdown, usePayment, useWallet } from './wallet.tsx';
 
 const WHAT = [{ id: 'food', label: 'Food' }, { id: 'tea', label: 'Tea' }, { id: 'both', label: 'Both' }] as const;
 
@@ -23,7 +23,7 @@ function PayForm({ point, token, onPaid }: { point: PayPoint; token: string; onP
   const wallet = useWallet().data;
   const [what, setWhat] = useState<(typeof WHAT)[number]['id']>('food');
   const [typed, setTyped] = useState({ food: '', tea: '' });
-  const { busy, message, clearError, agreed, setAgreed, meetingName, setMeetingName, pay } = usePayment();
+  const { busy, message, clearError, agreed, setAgreed, pay } = usePayment();
 
   const wanted = what === 'both' ? (['food', 'tea'] as const) : ([what] as const);
   const errors: Partial<Record<'food' | 'tea', string>> = {};
@@ -35,7 +35,7 @@ function PayForm({ point, token, onPaid }: { point: PayPoint; token: string; onP
     else amounts[category] = paise ?? 0;
   }
   const total = amounts.food + amounts.tea;
-  const ready = wallet && total > 0 && Object.keys(errors).length === 0 && wanted.every((category) => amounts[category] > 0) && readyToPay(wallet, amounts, agreed, meetingName);
+  const ready = wallet && total > 0 && Object.keys(errors).length === 0 && wanted.every((category) => amounts[category] > 0) && agreed >= owedFor(wallet, amounts);
 
   const submit = async () => {
     const receipt = await pay(`/employee/pay/${encodeURIComponent(token)}`, { foodPaise: amounts.food, teaPaise: amounts.tea });
@@ -55,7 +55,7 @@ function PayForm({ point, token, onPaid }: { point: PayPoint; token: string; onP
               className={`[&_input]:h-16 [&_input]:pl-10 [&_input]:text-3xl [&_input]:font-extrabold [&_span]:text-2xl ${category === 'food' ? '[&_label]:text-food' : '[&_label]:text-tea'}`}
             />
           ))}
-          {wallet && Object.keys(errors).length === 0 && <PayBreakdown wallet={wallet} amounts={amounts} agreed={agreed} onAgree={setAgreed} meetingName={meetingName} onMeetingName={setMeetingName} />}
+          {wallet && Object.keys(errors).length === 0 && <PayBreakdown wallet={wallet} amounts={amounts} agreed={agreed} onAgree={setAgreed} />}
           {message}
           <Button type="submit" wide busy={busy} disabled={!ready} className="min-h-14 text-lg">{total > 0 ? `Pay ${formatINR(total)}` : 'Pay'}</Button>
           <p className="text-center text-sm text-muted">Check the amount first. A payment can't be reversed.</p>
@@ -68,7 +68,6 @@ function PayForm({ point, token, onPaid }: { point: PayPoint; token: string; onP
 /** What the employee shows at the counter. */
 function Paid({ receipt }: { receipt: PaymentResult }) {
   const { employee, split } = receipt;
-  const isMeeting = useWallet().data?.isMeeting;
   return (
     <div className="fixed inset-0 z-40 overflow-y-auto bg-white">
       <div className="mx-auto flex min-h-full max-w-md flex-col justify-center gap-6 p-5">
@@ -82,9 +81,8 @@ function Paid({ receipt }: { receipt: PaymentResult }) {
           <p className="text-muted">{[employee.designation, employee.department].filter(Boolean).join(' · ')}</p>
           <p className="mt-2 font-semibold">{showDateTime(receipt.paidAt)}</p>
           <p className="text-sm text-muted">Transaction {receipt.transactionId}</p>
-          {isMeeting
-            ? <p className="mt-2 font-semibold">Meeting account: MMRC pays. Collect nothing.</p>
-            : split.outstandingTotal > 0 && <p className="mt-2 font-semibold text-due">{formatINR(split.outstandingTotal)} was added to your outstanding</p>}
+          {employee.isMeeting && <p className="mt-2 font-semibold text-teal-deep">Payable by MMRC</p>}
+          {split.outstandingTotal > 0 && <p className="mt-2 font-semibold text-due">{formatINR(split.outstandingTotal)} was added to your outstanding</p>}
         </div>
         <Link to="/" replace className="flex min-h-13 items-center justify-center rounded-xl bg-teal-deep text-lg font-semibold text-white hover:bg-teal-press">Done</Link>
       </div>

@@ -39,7 +39,7 @@ export function PeopleList<T extends { id: number; isActive: boolean }>({ title,
       </PageTitle>
       <div className="mb-5 flex flex-wrap items-end gap-3">
         {extra}
-        <Field label={`Find ${one === 'employee' ? 'an employee' : 'a vendor'}`} type="search" placeholder={searchHint} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="min-w-60 flex-1" />
+        <Field label={`Find ${one === 'employee' ? 'an employee' : one === 'meeting' ? 'a meeting account' : 'a vendor'}`} type="search" placeholder={searchHint} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="min-w-60 flex-1" />
         <Choice label="Show" value={status} onChange={(id) => { setStatus(id); setPage(1); }} options={[{ id: 'active', label: 'Active' }, { id: 'inactive', label: 'Deleted' }]} className="w-full sm:w-56" />
       </div>
       <Loaded query={list}>

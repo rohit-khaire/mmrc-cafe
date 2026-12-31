@@ -1,4 +1,3 @@
-import { notify } from '../push.ts';
 import { z } from 'zod';
 import {
   counterPayBody, istDate, istMonth, orderBody, reasonBody,
@@ -14,9 +13,9 @@ const ORDERS = `
   SELECT o.id, o.source, o.status, o.food_paise AS "foodPaise", o.tea_paise AS "teaPaise",
          o.deliver_to AS "deliverTo", o.cancel_reason AS "cancelReason", o.placed_at AS "placedAt",
          o.dispatched_at AS "dispatchedAt", o.delivered_at AS "deliveredAt", o.cancelled_at AS "cancelledAt",
-         o.delivered_by_role AS "deliveredByRole",
-         c.business_name AS "catererName", e.is_meeting AS "isMeeting", o.meeting_name AS "meetingName",
-         json_build_object('id', e.user_id, 'name', e.name, 'designation', e.designation, 'department', e.department) AS employee,
+         du.role AS "deliveredByRole",
+         c.business_name AS "catererName",
+         json_build_object('id', e.user_id, 'name', e.name, 'designation', e.designation, 'department', e.department, 'isMeeting', e.is_meeting) AS employee,
          (SELECT coalesce(json_agg(json_build_object('name', i.name, 'category', i.category,
                    'unitPricePaise', i.unit_price_paise, 'quantity', i.quantity) ORDER BY i.id), '[]')
             FROM order_items i WHERE i.order_id = o.id) AS items,
@@ -24,7 +23,8 @@ const ORDERS = `
            WHERE t.order_id = o.id AND t.type <> 'refund' AND l.account = 'outstanding') AS "outstandingPaise"
     FROM orders o
     JOIN employees e ON e.user_id = o.employee_id
-    JOIN caterers c ON c.user_id = o.caterer_id`;
+    JOIN caterers c ON c.user_id = o.caterer_id
+    LEFT JOIN users du ON du.id = o.delivered_by_id`;
 
 const listOrders = async (db: Db, rest: string, params: unknown[]) => (await db.query<OrderView>(`${ORDERS} ${rest}`, params)).rows;
 
@@ -52,7 +52,6 @@ async function findPayPoint(db: Db, token: string): Promise<PayPoint> {
 function announcePayment({ deps, user }: Ctx, catererId: number, topic: 'orders' | 'counter'): void {
   deps.events.publish({ userIds: [user.id] }, ['wallet', 'orders']);
   deps.events.publish({ userIds: [catererId] }, [topic, 'outstanding']);
-  if (topic === 'orders') notify(deps, catererId, 'New order', 'A new order has been placed.', '/caterer');
 }
 
 const STATUS_TEXT: Record<OrderStatus, string> = {
@@ -71,26 +70,23 @@ async function whyNot(db: Db, id: number, owner: 'caterer_id' | 'employee_id', u
 async function moveOn(ctx: Ctx, owner: 'caterer_id' | 'employee_id', from: OrderStatus, to: OrderStatus, timeColumn: string) {
   const { deps, user, now } = ctx;
   const id = readId(ctx);
-  // Saved in the same statement, so it is always the person whose tap moved the order.
+  const deliveredBy = to === 'delivered' ? ', delivered_by_id = $2' : '';
   const { rows } = await deps.pool.query<{ caterer_id: number; employee_id: number }>(
-    `UPDATE orders SET status = $4, ${timeColumn} = $5, delivered_by_role = $6
-      WHERE id = $1 AND ${owner} = $2 AND status = $3 RETURNING caterer_id, employee_id`,
-    [id, user.id, from, to, now, to === 'delivered' ? user.role : null]);
+    `UPDATE orders SET status = $4, ${timeColumn} = $5${deliveredBy} WHERE id = $1 AND ${owner} = $2 AND status = $3 RETURNING caterer_id, employee_id`,
+    [id, user.id, from, to, now]);
   if (!rows[0]) throw await whyNot(deps.pool, id, owner, user.id);
   deps.events.publish({ userIds: [rows[0].caterer_id, rows[0].employee_id] }, ['orders']);
-  if (user.role === 'caterer') {
-    notify(deps, rows[0].employee_id, to === 'delivered' ? 'Order delivered' : 'Order on the way', to === 'delivered' ? 'Your order has been delivered.' : 'Your order is out for delivery.', '/orders');
-  }
 }
 
 export const orderRoutes: Route[] = [
   {
-    method: 'get', path: '/employee/wallet', access: 'employee',
+    method: 'get', path: '/employee/wallet', access: ['employee', 'meeting'],
     async run({ deps, user, now }): Promise<Wallet> {
       const read = () => deps.pool.query<Wallet & { fresh: boolean }>(
         `SELECT a.food_paise AS "foodPaise", a.tea_paise AS "teaPaise", e.is_sodexo AS "isSodexo", e.is_meeting AS "isMeeting", e.last_deliver_to AS "lastDeliverTo",
                 (SELECT coalesce(sum(balance_paise), 0) FROM outstanding_balances o WHERE o.employee_id = a.employee_id) AS "outstandingPaise",
-                a.wallet_month = $2 AND (e.is_meeting OR a.credited_month IS NOT DISTINCT FROM $2) AS fresh
+                (SELECT coalesce(sum(balance_paise), 0) FROM meeting_balances m WHERE m.employee_id = a.employee_id) AS "meetingTotalPaise",
+                e.is_meeting OR (a.wallet_month = $2 AND a.credited_month IS NOT DISTINCT FROM $2) AS fresh
            FROM employee_accounts a JOIN employees e ON e.user_id = a.employee_id WHERE a.employee_id = $1`, [user.id, istMonth(now)]);
       let { rows } = await read();
       if (!rows[0]!.fresh) {
@@ -102,11 +98,11 @@ export const orderRoutes: Route[] = [
     },
   },
   {
-    method: 'get', path: '/employee/orders', access: 'employee',
+    method: 'get', path: '/employee/orders', access: ['employee', 'meeting'],
     run: ({ deps, user }) => listOrders(deps.pool, `WHERE o.employee_id = $1 AND o.source = 'cabin' ORDER BY o.id DESC LIMIT 30`, [user.id]),
   },
   {
-    method: 'post', path: '/employee/orders', access: 'employee',
+    method: 'post', path: '/employee/orders', access: ['employee', 'meeting'],
     async run(ctx): Promise<PaymentResult> {
       const { deps, user, now } = ctx;
       const body = readBody(ctx, orderBody);
@@ -120,7 +116,7 @@ export const orderRoutes: Route[] = [
           throw conflict('TOTAL_CHANGED', 'The total has changed. Please check your cart again. Nothing was charged.');
         }
         const paid = await createPaidOrder(tx, account, {
-          type: 'order', source: 'cabin', catererId: body.catererId, actorId: user.id, amounts, lines, deliverTo: body.deliverTo, meetingName: body.meetingName,
+          type: 'order', source: 'cabin', catererId: body.catererId, actorId: user.id, amounts, lines, deliverTo: body.deliverTo,
           clientKey: body.clientKey, agreedOutstandingPaise: body.agreedOutstandingPaise, now,
         });
         await tx.query(`UPDATE employees SET last_deliver_to = $2 WHERE user_id = $1`, [user.id, body.deliverTo]);
@@ -131,12 +127,12 @@ export const orderRoutes: Route[] = [
     },
   },
   {
-    method: 'post', path: '/employee/orders/:id/delivered', access: 'employee',
+    method: 'post', path: '/employee/orders/:id/delivered', access: ['employee', 'meeting'],
     run: (ctx) => moveOn(ctx, 'employee_id', 'out_for_delivery', 'delivered', 'delivered_at'),
   },
   {
     // Lets a phone that lost its connection find out whether its payment went through.
-    method: 'get', path: '/employee/receipts/:key', access: 'employee',
+    method: 'get', path: '/employee/receipts/:key', access: ['employee', 'meeting'],
     async run({ deps, user, req }): Promise<PaymentResult> {
       const key = z.uuid().safeParse(req.params.key);
       const found = key.success ? await findByClientKey(deps.pool, user.id, key.data) : undefined;
@@ -145,11 +141,11 @@ export const orderRoutes: Route[] = [
     },
   },
   {
-    method: 'get', path: '/employee/pay/:token', access: 'employee',
+    method: 'get', path: '/employee/pay/:token', access: ['employee', 'meeting'],
     run: ({ deps, req }) => findPayPoint(deps.pool, String(req.params.token)),
   },
   {
-    method: 'post', path: '/employee/pay/:token', access: 'employee',
+    method: 'post', path: '/employee/pay/:token', access: ['employee', 'meeting'],
     async run(ctx): Promise<PaymentResult> {
       const { deps, user, now, req } = ctx;
       const body = readBody(ctx, counterPayBody);
@@ -160,7 +156,7 @@ export const orderRoutes: Route[] = [
         const earlier = await alreadyPaid(tx, account, body.clientKey, catererId, { ...amounts, total: amounts.food + amounts.tea });
         if (earlier) return earlier;
         const paid = await createPaidOrder(tx, account, {
-          type: 'counter', source: 'counter', catererId, actorId: user.id, amounts, meetingName: body.meetingName,
+          type: 'counter', source: 'counter', catererId, actorId: user.id, amounts,
           clientKey: body.clientKey, agreedOutstandingPaise: body.agreedOutstandingPaise, now,
         });
         return readReceipt(tx, paid.transactionId);
@@ -213,7 +209,6 @@ export const orderRoutes: Route[] = [
         await refundOrder(tx, account, { orderId: id, actorId: user.id, reason, now });
       });
       deps.events.publish({ userIds: [user.id, order.employee_id] }, ['orders', 'wallet', 'outstanding']);
-      notify(deps, order.employee_id, 'Order cancelled', reason, '/orders');
     },
   },
   {

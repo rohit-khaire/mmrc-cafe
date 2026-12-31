@@ -5,7 +5,7 @@ import type { Role, SessionUser } from '@mmrc/shared';
 import { api, post, whenSignedOut } from './api.ts';
 import { Loaded } from './ui/display.tsx';
 
-export const HOME: Record<Role, string> = { employee: '/', caterer: '/caterer', super_admin: '/admin' };
+export const HOME: Record<Role, string> = { employee: '/', meeting: '/', caterer: '/caterer', super_admin: '/admin' };
 
 const UserContext = createContext<SessionUser | null>(null);
 /** The person who is logged in. Only for pages inside RequireRole. */
@@ -18,7 +18,7 @@ export const useMe = () =>
  * Sends people without the right login elsewhere. This is only for convenience:
  * the server checks the login and role again on every request.
  */
-export function RequireRole({ role, children }: { role: Role; children: ReactNode }) {
+export function RequireRole({ role, children }: { role: Role | readonly Role[]; children: ReactNode }) {
   const me = useMe();
   const client = useQueryClient();
   const { pathname, search } = useLocation();
@@ -29,7 +29,8 @@ export function RequireRole({ role, children }: { role: Role; children: ReactNod
     <Loaded query={me}>
       {({ user }) => {
         if (!user) return <Navigate to={`/login?next=${encodeURIComponent(pathname + search)}`} replace />;
-        if (user.role !== role) return <Navigate to={HOME[user.role]} replace />;
+        const allowed = Array.isArray(role) ? role : [role];
+        if (!allowed.includes(user.role)) return <Navigate to={HOME[user.role]} replace />;
         return <UserContext value={user}>{children}</UserContext>;
       }}
     </Loaded>

@@ -75,9 +75,9 @@ test('January payable is wallet spending minus refunds, without outstanding', as
     catererName: 'Metro Foods', foodPaise: 11000, teaPaise: 4000, foodRefundPaise: 0, teaRefundPaise: 1000, payablePaise: 14000, outstandingPaise: 4000,
   });
   expect(body.caterers[0].days).toEqual([
-    { date: '2027-01-15', foodPaise: 6000, teaPaise: 3000, refundPaise: 0, meetingPaise: 0, payablePaise: 9000, outstandingPaise: 4000 },
-    { date: '2027-01-20', foodPaise: 0, teaPaise: 1000, refundPaise: 1000, meetingPaise: 0, payablePaise: 0, outstandingPaise: 0 },
-    { date: '2027-01-31', foodPaise: 5000, teaPaise: 0, refundPaise: 0, meetingPaise: 0, payablePaise: 5000, outstandingPaise: 0 },
+    { date: '2027-01-15', foodPaise: 6000, teaPaise: 3000, refundPaise: 0, payablePaise: 9000, outstandingPaise: 4000 },
+    { date: '2027-01-20', foodPaise: 0, teaPaise: 1000, refundPaise: 1000, payablePaise: 0, outstandingPaise: 0 },
+    { date: '2027-01-31', foodPaise: 5000, teaPaise: 0, refundPaise: 0, payablePaise: 5000, outstandingPaise: 0 },
   ]);
 });
 
@@ -146,7 +146,7 @@ const download = async (name: string, query: string) => {
 
 test('the Excel file has the same totals as the screen, as real numbers', async () => {
   const rows = await download('payable', JAN);
-  expect(rows.at(-1)).toEqual(['Total', null, 110, 40, 10, 0, 140, 40]);
+  expect(rows.at(-1)).toEqual(['Total', null, 110, 40, 10, 140, 40]);
   for (const name of ['usage', 'summary', 'outstanding', 'transactions']) expect((await download(name, JAN)).length, name).toBeGreaterThan(4);
 });
 
@@ -158,18 +158,4 @@ test('the balance check can be read and run again', async () => {
   expect((await hr.get('/admin/reports/balance-check')).body).toBeNull();
   expect((await hr.post('/admin/reports/balance-check')).body).toMatchObject({ accountsChecked: 2, mismatches: 0 });
   expect((await hr.get('/admin/reports/balance-check')).body).toMatchObject({ mismatches: 0 });
-});
-
-// Last in the file: it adds a second caterer's sale, which would change the totals above.
-test('the usage "Payable by MMRC" total equals the caterer payable total', async () => {
-  const second = await makeCaterer(t.db.pool, 'Second Foods');
-  const token = (await (await t.as(second)).get('/caterer/qr')).body.payUrl.split('/pay/')[1];
-  await (await t.as(asha)).post(`/employee/pay/${token}`, { foodPaise: 2000, teaPaise: 500, agreedOutstandingPaise: 1e6, clientKey: randomUUID() }).expect(200);
-
-  for (const query of [JAN, FEB, `${FEB}&catererId=${second}`]) {
-    const { totalPayablePaise } = await report('payable', query);
-    const usage = await download('usage', query);
-    const column = usage.find((row) => row.includes('Payable by MMRC (₹)'))!.indexOf('Payable by MMRC (₹)');
-    expect(usage.at(-1)![column], query).toBe(totalPayablePaise / 100);
-  }
 });

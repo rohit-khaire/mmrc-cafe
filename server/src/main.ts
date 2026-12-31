@@ -1,5 +1,4 @@
 import { createApp } from './app.ts';
-import { demoSignIn, microsoftSignIn } from './auth/microsoft.ts';
 import { loadConfig } from './config.ts';
 import { createPool } from './db.ts';
 import type { Deps } from './deps.ts';
@@ -14,10 +13,7 @@ const pool = createPool(config.databaseUrl);
 await migrate(pool);
 await seedAdmin(pool);
 
-const ms = config.microsoft;
-const microsoft = !ms ? null : ms.demo ? demoSignIn() : microsoftSignIn(ms, `${config.publicUrl}/api/auth/microsoft/callback`);
-const deps: Deps = { pool, config, clock: { now: () => new Date() }, events: new EventHub(), mailer: createMailer(config), microsoft };
-if (ms?.demo) console.warn('MS_DEMO=1: the Microsoft button opens a demo page that asks for no password. For showing only.');
+const deps: Deps = { pool, config, clock: { now: () => new Date() }, events: new EventHub(), mailer: createMailer(config) };
 if (!/^(https:|http:\/\/localhost)/.test(config.publicUrl)) {
   console.warn(`PUBLIC_URL is ${config.publicUrl}. Without https, logins are not protected and phones refuse to open the camera.`);
 }
