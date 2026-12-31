@@ -7,14 +7,14 @@ import { Badge, Card, Empty, Loaded } from './display.tsx';
 import { showDateTime, showDayHeading, showTime } from './format.ts';
 
 export const TYPES: Record<TxnType, { label: string; icon: LucideIcon }> = {
-  allowance: { label: 'Monthly credit', icon: ArrowDownLeft },
-  lapse: { label: 'Unused money lapsed', icon: CalendarX2 },
-  order: { label: 'Cabin order', icon: Truck },
+  allowance: { label: 'Monthly Credit', icon: ArrowDownLeft },
+  lapse: { label: 'Unused Money Lapsed', icon: CalendarX2 },
+  order: { label: 'Cabin Order', icon: Truck },
   counter: { label: 'Scan & Pay', icon: QrCode },
-  request: { label: 'Request accepted', icon: UserCheck },
-  auto_debit: { label: '7 PM auto-debit', icon: BellRing },
+  request: { label: 'Request Accepted', icon: UserCheck },
+  auto_debit: { label: '7 PM Auto-Accept', icon: BellRing },
   refund: { label: 'Refund', icon: RotateCcw },
-  collection: { label: 'Outstanding collected', icon: Banknote },
+  collection: { label: 'Outstanding Collected', icon: Banknote },
 };
 
 /** Signed total of a transaction, as the employee/meeting account sees it: below zero means spent. */
@@ -44,7 +44,7 @@ export function HistoryList({ path, view }: { path: string; view: 'employee' | '
                 <Card className="divide-y divide-line">{list.map((row) => <Row key={row.id} row={row} view={view} />)}</Card>
               </section>
             ))}
-            {query.hasNextPage && <Button kind="plain" wide busy={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>Show older transactions</Button>}
+            {query.hasNextPage && <Button kind="plain" wide busy={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>Show Older Transactions</Button>}
           </div>
         );
       }}
@@ -53,7 +53,8 @@ export function HistoryList({ path, view }: { path: string; view: 'employee' | '
 }
 
 function Row({ row, view }: { row: HistoryRow; view: 'employee' | 'caterer' }) {
-  const { label, icon: Icon } = TYPES[row.type];
+  const { label: defaultLabel, icon: Icon } = TYPES[row.type];
+  const label = view === 'employee' && row.type === 'counter' ? 'Scan & Order' : defaultLabel;
   const owed = row.outstandingFoodPaise + row.outstandingTeaPaise;
   const meeting = row.meetingFoodPaise + row.meetingTeaPaise;
   const food = row.foodPaise - row.outstandingFoodPaise - row.meetingFoodPaise;
@@ -87,7 +88,7 @@ function Row({ row, view }: { row: HistoryRow; view: 'employee' | 'caterer' }) {
         {food !== 0 && <><dt>Food</dt><dd>{formatINR(Math.abs(food))}</dd></>}
         {tea !== 0 && <><dt>Tea</dt><dd>{formatINR(Math.abs(tea))}</dd></>}
         {meeting !== 0 && <><dt>Payable by MMRC</dt><dd>{formatINR(Math.abs(meeting))}</dd></>}
-        {owed !== 0 && <><dt>{owed > 0 ? 'Added to outstanding' : 'Taken off outstanding'}</dt><dd>{formatINR(Math.abs(owed))}</dd></>}
+        {owed !== 0 && <><dt>{owed > 0 ? 'Added to Outstanding' : 'Taken off Outstanding'}</dt><dd>{formatINR(Math.abs(owed))}</dd></>}
         {row.note && <><dt>Note</dt><dd>{row.note}</dd></>}
       </dl>
     </details>

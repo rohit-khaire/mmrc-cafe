@@ -51,7 +51,7 @@ Run only one copy of the app. A second one would not send live updates to people
 
 - [ ] Log in as `admin` and change the password. The site reminds you until you do.
 - [ ] `PUBLIC_URL` is the final https address. **It is printed inside the QR code**, so changing it later means printing again.
-- [ ] `SMTP_URL` is set. Without it, employees don't get email reminders or the email about 7 PM auto-debits, though the debit still happens.
+- [ ] `SMTP_URL` is set. Without it, employees don't get email reminders or the email about 7 PM auto-accepted requests, though the debit still happens.
 - [ ] `BACKUP_FOLDER` is on another disk or a network folder, and a backup has been restored once as a trial (see below).
 - [ ] Employees are added with their email and the Sodexo tick box checked with care. A change to Sodexo takes effect from next month.
 - [ ] The caterer has printed the QR code from **My QR**.

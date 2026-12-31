@@ -49,7 +49,7 @@ export async function insertUser(tx: Tx, role: Role, username: string, password:
 
 const ROLE_LABEL: Record<Role, string> = {
   employee: 'Employee',
-  meeting: 'Meeting account',
+  meeting: 'Meeting Account',
   caterer: 'Vendor',
   super_admin: 'Admin',
 };

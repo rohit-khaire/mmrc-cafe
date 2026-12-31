@@ -25,8 +25,8 @@ export default function AdminPages() {
             { to: '/admin/employees', label: 'Employees', icon: Users },
             { to: '/admin/meetings', label: 'Meetings', icon: CalendarDays },
             { to: '/admin/vendors', label: 'Vendors', icon: Store },
-            { to: '/admin/food-requests', label: 'Food requests', short: 'Requests', icon: ClipboardCheck, badge: data?.length },
-            { to: '/admin/wallet', label: 'Wallet', icon: WalletIcon },
+            { to: '/admin/food-requests', label: 'Food Requests', short: 'Requests', icon: ClipboardCheck, badge: data?.length },
+            { to: '/admin/wallet', label: 'Coupons', icon: WalletIcon },
           ]}
           />
         )}

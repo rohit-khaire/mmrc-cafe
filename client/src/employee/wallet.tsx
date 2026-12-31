@@ -64,7 +64,7 @@ export function PayBreakdown({ wallet, amounts, agreed, onAgree }: {
             </div>
           ))}
         </dl>
-        <p className="text-sm text-teal-press"><b>Payable by MMRC</b> — billed directly to MMRC (meeting account, no wallet limit).</p>
+        <p className="text-sm text-teal-press"><b>Payable by MMRC</b> — billed directly to MMRC (meeting account, no coupon limit).</p>
       </div>
     );
   }
@@ -77,20 +77,20 @@ export function PayBreakdown({ wallet, amounts, agreed, onAgree }: {
           <div key={category} className="flex items-center justify-between gap-3 px-4 py-2.5">
             <dt className="flex items-center gap-2 font-semibold">
               <span aria-hidden className={`size-3 rounded-full ${category === 'food' ? 'bg-food' : 'bg-tea'}`} />
-              {category === 'food' ? 'Food' : 'Tea'} wallet
+              {category === 'food' ? 'Food' : 'Tea'} Coupons
             </dt>
             <dd className="font-bold">{formatINR(split.wallet[category])}</dd>
           </div>
         ))}
         {owed > 0 && (
           <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-due">
-            <dt className="font-semibold">Added to outstanding</dt><dd className="font-bold">{formatINR(owed)}</dd>
+            <dt className="font-semibold">Added to Outstanding</dt><dd className="font-bold">{formatINR(owed)}</dd>
           </div>
         )}
       </dl>
       {owed > 0 && (
         <div className="rounded-xl bg-due-wash px-4 pt-3 pb-1">
-          <p className="text-sm">Your {rows.filter((category) => split.outstanding[category] > 0).map((category) => (category === 'food' ? 'Food' : 'Tea')).join(' and ')} wallet does not cover this. MMRC does not pay the rest: you pay it to the caterer yourself.</p>
+          <p className="text-sm">Your {rows.filter((category) => split.outstanding[category] > 0).map((category) => (category === 'food' ? 'Food' : 'Tea')).join(' and ')} coupons are insufficient to cover this amount. Please pay the remaining amount directly to the caterer.</p>
           <Checkbox checked={agreed === owed} onChange={(yes) => onAgree(yes ? owed : 0)} className="mt-2 font-bold">I agree to pay {formatINR(owed)}</Checkbox>
         </div>
       )}

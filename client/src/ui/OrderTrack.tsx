@@ -5,12 +5,12 @@ import { showTime } from './format.ts';
 export function OrderTrack({ order }: { order: OrderView }) {
   const stops = [
     { label: 'Placed', at: order.placedAt },
-    { label: 'Out for delivery', at: order.dispatchedAt },
+    { label: 'Out for Delivery', at: order.dispatchedAt },
     { label: 'Delivered', at: order.deliveredAt },
   ];
   const reached = stops.findLastIndex((stop) => stop.at);
   return (
-    <ol className="flex" aria-label="Order progress">
+    <ol className="flex" aria-label="Order Progress">
       {stops.map((stop, i) => {
         const done = i <= reached;
         return (

@@ -27,16 +27,16 @@ test('nobody gets in without logging in, and HR changes the default password', a
   await expect(hr).toHaveURL(/\/admin\/employees/);
   await expect(hr.getByText('You are still using the default password')).toBeVisible();
   await cafe.look(hr, 'hr-employees-empty');
-  await hr.getByRole('button', { name: 'Change password' }).click();
-  await hr.getByLabel('Current password').fill('admin');
-  await hr.getByLabel('New password').fill('hr-strong-pass');
+  await hr.getByRole('button', { name: 'Change Password' }).click();
+  await hr.getByLabel('Current Password').fill('admin');
+  await hr.getByLabel('New Password').fill('hr-strong-pass');
   await cafe.look(hr, 'account');
-  await dialog(hr).getByRole('button', { name: 'Change password' }).click();
+  await dialog(hr).getByRole('button', { name: 'Change Password' }).click();
   await expect(hr.getByText('You are still using the default password')).toHaveCount(0);
 });
 
 test('HR adds employees and a vendor', async ({ cafe }) => {
-  await hr.getByRole('button', { name: 'Add employee' }).click();
+  await hr.getByRole('button', { name: 'Add Employee' }).click();
   await hr.getByLabel('Name', { exact: true }).fill('Asha Patil');
   await hr.getByLabel('Designation').fill('Manager');
   await hr.getByLabel('Department').selectOption('Finance');
@@ -50,7 +50,7 @@ test('HR adds employees and a vendor', async ({ cafe }) => {
   await hr.getByRole('button', { name: /Add employee and credit ₹1,600/ }).click();
   await expect(hr.getByText('Login: asha')).toBeVisible();
 
-  await hr.getByRole('button', { name: 'Add employee' }).click();
+  await hr.getByRole('button', { name: 'Add Employee' }).click();
   await hr.getByLabel('Name', { exact: true }).fill('Ravi Kumar Venkatasubramanian Iyer');
   await hr.getByLabel('Designation').fill('Deputy General Manager');
   await hr.getByLabel('Department').selectOption('Systems/O&M');
@@ -63,14 +63,14 @@ test('HR adds employees and a vendor', async ({ cafe }) => {
   await cafe.look(hr, 'hr-employees');
 
   await hr.goto('/admin/vendors');
-  await hr.getByRole('button', { name: 'Add vendor' }).click();
-  await hr.getByLabel('Business name').fill('Metro Foods');
-  await hr.getByLabel('Contact person').fill('Suresh Naik');
+  await hr.getByRole('button', { name: 'Add Vendor' }).click();
+  await hr.getByLabel('Business Name').fill('Metro Foods');
+  await hr.getByLabel('Contact Person').fill('Suresh Naik');
   await hr.getByLabel('Phone').fill('98200 00000');
   await hr.getByLabel('Email').fill('metro@example.com');
   await hr.getByLabel('Username').fill('metrofoods');
   await hr.getByLabel('Password').fill('metro-pass-1');
-  await dialog(hr).getByRole('button', { name: 'Add vendor' }).click();
+  await dialog(hr).getByRole('button', { name: 'Add Vendor' }).click();
   await expect(hr.getByText('Login: metrofoods')).toBeVisible();
   await cafe.look(hr, 'hr-vendors');
 });
@@ -79,18 +79,18 @@ test('the caterer asks for items, HR decides, and the café opens', async ({ caf
   await cafe.login(caterer, 'Caterer', 'metrofoods', 'metro-pass-1');
   await cafe.look(caterer, 'caterer-notifications-empty');
   await caterer.goto('/caterer/today');
-  await caterer.getByRole('link', { name: 'Go to Change menu' }).click();
+  await caterer.getByRole('link', { name: 'Go to Master Menu' }).click();
   await hr.goto('/admin/food-requests');
   await expect(hr.getByText('Nothing waiting for you')).toBeVisible();
 
   const items = [['Poha', '25', 'Food'], ['Veg Thali', '120', 'Food'], ['Masala Tea', '10', 'Tea'], ['Gold Coffee', '500', 'Tea']] as const;
   for (const [name, price, category] of items) {
     await caterer.getByRole('button', { name: 'Add item' }).click();
-    await caterer.getByLabel('Item name').fill(name);
+    await caterer.getByLabel('Item Name').fill(name);
     await caterer.getByLabel('Price').fill(price);
     await dialog(caterer).getByText(category, { exact: true }).click();
     if (name === 'Poha') await cafe.look(caterer, 'caterer-add-item');
-    await caterer.getByRole('button', { name: 'Send to HR for approval' }).click();
+    await caterer.getByRole('button', { name: 'Send to HR for Approval' }).click();
     await expect(dialog(caterer)).toHaveCount(0);
   }
 
@@ -117,7 +117,7 @@ test('the caterer asks for items, HR decides, and the café opens', async ({ caf
   await meals('Poha').getByText('Breakfast').click();
   await meals('Poha').getByText('Snacks').click();
   await meals('Veg Thali').getByText('Lunch').click();
-  await meals('Masala Tea').getByText('All day').click();
+  await meals('Masala Tea').getByText('All Day').click();
   await caterer.getByRole('button', { name: 'Open café' }).click();
   await expect(caterer.getByText('Open', { exact: true })).toBeVisible();
   await cafe.look(caterer, 'caterer-today');
@@ -139,7 +139,7 @@ test('a deleted employee is signed out at once', async ({ cafe, browser }) => {
 test('logging out leaves nothing behind for the Back button', async () => {
   await caterer.goto('/caterer/history');
   await caterer.getByRole('button', { name: 'account of Metro Foods' }).click();
-  await caterer.getByRole('button', { name: 'Log out' }).click();
+  await caterer.getByRole('button', { name: 'Log Out' }).click();
   await expect(caterer).toHaveURL(/\/login$/);
   await caterer.goBack();
   await expect(caterer).toHaveURL(/\/login/);

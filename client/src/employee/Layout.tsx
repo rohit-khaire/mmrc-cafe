@@ -14,14 +14,14 @@ export function EmployeeLayout() {
   return (
     <CartProvider>
       <PendingCheck />
-      <AppShell
+      <AppShell wrapNavLabels
         header={<WalletChips />}
         nav={[
-          { to: '/', label: "Today's menu", short: 'Menu', icon: UtensilsCrossed },
-          { to: '/orders', label: 'My orders', short: 'Orders', icon: Truck },
-          { to: '/scan', label: 'Scan & Pay', icon: ScanLine, main: true },
+          { to: '/', label: "Today's Menu", short: 'Menu', icon: UtensilsCrossed },
+          { to: '/orders', label: 'My Cabin Orders', icon: Truck },
+          { to: '/scan', label: 'Scan & Order', icon: ScanLine, main: true },
           { to: '/notifications', label: 'Notifications', short: 'Requests', icon: Bell, badge: waiting },
-          { to: '/history', label: 'History', icon: History },
+          { to: '/history', label: 'All Transactions', icon: History },
         ]}
       />
     </CartProvider>

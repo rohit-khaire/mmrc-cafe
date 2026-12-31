@@ -231,7 +231,7 @@ describe('5 PM reminder', () => {
   });
 });
 
-test('peon name is required and included in 5 PM reminder and 7 PM auto-debit emails', async () => {
+test('peon name is required and included in 5 PM reminder and 7 PM auto-accept emails', async () => {
   const { peonName: _, ...withoutPeon } = bill();
   for (const invalid of [withoutPeon, bill({ peonName: '' }), bill({ peonName: '   ' })]) {
     const res = await caterer.post('/caterer/requests', invalid);

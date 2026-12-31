@@ -14,13 +14,13 @@ export function Notifications() {
   const active = useActiveOrders();
   return (
     <>
-      <PageTitle title="Notifications" note="New orders and payments appear here by themselves" />
+      <PageTitle title="Notifications" note="New orders and payments appear here." />
       <Choice
         label="Show" className="mb-5 max-w-xl" value={tab} onChange={(id) => setTab(id)}
         options={[
-          { id: 'orders', label: 'Cabin orders' },
-          { id: 'counter', label: 'Counter' },
-          { id: 'done', label: 'Finished' },
+          { id: 'orders', label: 'Cabin Orders' },
+          { id: 'counter', label: 'Counter Orders' },
+          { id: 'done', label: 'Completed' },
         ]}
       />
       {tab === 'orders' && (
@@ -56,7 +56,7 @@ function ActiveOrder({ order }: { order: OrderView }) {
           <p className="text-sm text-muted">{personLine(order)}</p>
         </div>
         <div className="shrink-0 text-right">
-          <Badge tone={out ? 'wait' : 'teal'}>{out ? 'Out for delivery' : 'New'}</Badge>
+          <Badge tone={out ? 'wait' : 'teal'}>{out ? 'Out for Delivery' : 'New'}</Badge>
           <p className="mt-1 text-sm text-muted">{showWhen(order.placedAt)}</p>
         </div>
       </div>
@@ -72,12 +72,12 @@ function ActiveOrder({ order }: { order: OrderView }) {
       </div>
       {error && <Notice tone="due" className="mt-3">{error.message}</Notice>}
       <div className="mt-4 flex gap-3">
-        <Button className="flex-1" busy={busy} onClick={() => move(out ? 'delivered' : 'dispatch')}>{out ? 'Mark as delivered' : 'Out for delivery'}</Button>
+        <Button className="flex-1" busy={busy} onClick={() => move(out ? 'delivered' : 'dispatch')}>{out ? 'Mark as Delivered' : 'Out for Delivery'}</Button>
         <Button kind="danger" onClick={() => setCancelling(true)}>Cancel</Button>
       </div>
       {cancelling && (
         <ReasonDialog
-          title={`Cancel order ${order.id}?`} action="Cancel order" placeholder="For example: poha is finished"
+          title={`Cancel order ${order.id}?`} action="Cancel Order" placeholder="For example: poha is finished"
           note={<>{formatINR(order.foodPaise + order.teaPaise)} goes back to {order.employee.name}, who will see your reason.</>}
           onSubmit={async (reason) => { await post(`/caterer/orders/${order.id}/cancel`, { reason }); refresh(); }} onClose={() => setCancelling(false)}
         />
@@ -119,7 +119,7 @@ function DoneOrders() {
   return (
     <Loaded query={done}>
       {(data) => (data.length === 0
-        ? <Empty icon={ClipboardCheck} title="No finished online orders yet" />
+        ? <Empty icon={ClipboardCheck} title="No completed online orders yet" />
         : (
           <Card className="divide-y divide-line">
             {data.map((order) => (

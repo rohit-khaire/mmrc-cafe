@@ -64,7 +64,7 @@ async function lockOpen(tx: Tx, id: number, owner: 'employee_id' | 'caterer_id',
   const request = rows[0];
   if (!request) throw notFound('Request');
   if (request.status !== 'pending') throw conflict('ALREADY_ANSWERED', 'This request has already been settled.');
-  if (request.due_at <= now) throw conflict('DEADLINE_PASSED', 'The 7 PM deadline has passed, so this request is being debited automatically.');
+  if (request.due_at <= now) throw conflict('DEADLINE_PASSED', 'The 7 PM deadline has passed, so this request is being auto-accepted.');
   return request;
 }
 
@@ -114,7 +114,7 @@ async function settleOne(deps: Deps, id: number, employeeId: number): Promise<vo
       const body = [
         `Dear ${name},`,
         '',
-        `${caterer} sent you a request on ${day} at ${timeText.format(request.created_at)}${collectedBy}. It was not answered by 7:00 PM, so it has been debited automatically.`,
+        `${caterer} sent you a request on ${day} at ${timeText.format(request.created_at)}${collectedBy}. It was not answered by 7:00 PM, so it has been auto-accepted.`,
         '',
         ...lines.map((line) => `  ${line.name} × ${line.quantity}: ${formatINR(line.unitPricePaise * line.quantity)}`),
         `  Total: ${total}`,
@@ -122,8 +122,8 @@ async function settleOne(deps: Deps, id: number, employeeId: number): Promise<vo
         ...(account.isMeeting
           ? [`  Payable by MMRC (Meeting account): ${total}`]
           : [
-              `  From your Food wallet: ${formatINR(split.wallet.food)}`,
-              `  From your Tea wallet: ${formatINR(split.wallet.tea)}`,
+              `  From your Food Coupons: ${formatINR(split.wallet.food)}`,
+              `  From your Tea Coupons: ${formatINR(split.wallet.tea)}`,
               ...(split.outstandingTotal > 0 ? [`  Added to your outstanding, to be paid to ${caterer}: ${formatINR(split.outstandingTotal)}`] : []),
             ]),
         '',
@@ -132,7 +132,7 @@ async function settleOne(deps: Deps, id: number, employeeId: number): Promise<vo
         'MMRC Café',
       ].join('\n');
       await tx.query(`INSERT INTO email_outbox (to_email, subject, body, next_attempt_at, created_at) VALUES ($1, $2, $3, $4, $4)`, [
-        email, `MMRC Café: ${total} debited for your request of ${day}`, body, now,
+        email, `MMRC Café: Request for ${total} on ${day} auto-accepted`, body, now,
       ]);
     }
     return request;
@@ -146,7 +146,7 @@ export async function settleDueRequests(deps: Deps): Promise<void> {
     `SELECT id, employee_id FROM payment_requests WHERE status = 'pending' AND due_at <= $1 ORDER BY due_at, id`, [deps.clock.now()]);
   for (const { id, employee_id } of rows) {
     // One request that can't be settled must not hold up the others. It is tried again a minute later.
-    await settleOne(deps, id, employee_id).catch((error) => console.error(`Auto-debit of request ${id} failed:`, error));
+    await settleOne(deps, id, employee_id).catch((error) => console.error(`Auto-accept of request ${id} failed:`, error));
   }
 }
 

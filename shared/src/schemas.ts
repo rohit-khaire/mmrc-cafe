@@ -100,7 +100,7 @@ export const employeeCreateBody = employeeBaseBody
 export const employeeUpdateBody = employeeBaseBody.extend({ password: password.optional() });
 
 export const meetingCreateBody = z.object({
-  name: required('Meeting name', 120),
+  name: required('Meeting Name', 120),
   email,
   username,
   password,
@@ -108,8 +108,8 @@ export const meetingCreateBody = z.object({
 export const meetingUpdateBody = meetingCreateBody.extend({ password: password.optional() });
 
 export const catererCreateBody = z.object({
-  businessName: required('Business name', 120),
-  contactPerson: text('Contact person', 120),
+  businessName: required('Business Name', 120),
+  contactPerson: text('Contact Person', 120),
   phone: text('Phone', 30),
   email,
   username,
@@ -118,8 +118,8 @@ export const catererCreateBody = z.object({
 export const catererUpdateBody = catererCreateBody.extend({ password: password.optional() });
 
 export const menuChangeBody = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('add'), name: required('Item name', 80), category, pricePaise: price }),
-  z.object({ kind: z.literal('edit'), itemId: id, name: required('Item name', 80), category, pricePaise: price }),
+  z.object({ kind: z.literal('add'), name: required('Item Name', 80), category, pricePaise: price }),
+  z.object({ kind: z.literal('edit'), itemId: id, name: required('Item Name', 80), category, pricePaise: price }),
   z.object({ kind: z.literal('remove'), itemId: id }),
 ]);
 export const todayMenuBody = z.object({
@@ -147,7 +147,7 @@ export const counterPayBody = z
 
 export const requestCreateBody = z.object({
   employeeId: id,
-  peonName: required('Peon name', 120),
+  peonName: required('Peon Name', 120),
   items: orderLines,
   clientKey,
 });

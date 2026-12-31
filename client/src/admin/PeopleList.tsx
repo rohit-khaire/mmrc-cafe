@@ -73,9 +73,9 @@ export function PeopleList<T extends { id: number; isActive: boolean }>({ title,
       </Loaded>
       {pages > 1 && (
         <div className="mt-4 flex items-center justify-center gap-3">
-          <Button kind="plain" disabled={page === 1} onClick={() => setPage(page - 1)} aria-label="Previous page"><ChevronLeft className="size-5" /></Button>
+          <Button kind="plain" disabled={page === 1} onClick={() => setPage(page - 1)} aria-label="Previous Page"><ChevronLeft className="size-5" /></Button>
           <span className="font-semibold">Page {page} of {pages}</span>
-          <Button kind="plain" disabled={page >= pages} onClick={() => setPage(page + 1)} aria-label="Next page"><ChevronRight className="size-5" /></Button>
+          <Button kind="plain" disabled={page >= pages} onClick={() => setPage(page + 1)} aria-label="Next Page"><ChevronRight className="size-5" /></Button>
         </div>
       )}
       {editing && form(editing === 'new' ? null : editing, (saved) => {

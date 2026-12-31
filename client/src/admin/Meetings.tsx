@@ -17,7 +17,7 @@ export const Meetings = () => (
     icon={CalendarDays}
     searchHint="Meeting name, email or username"
     nameOf={(row) => row.name}
-    deleteNote="They can no longer log in or place orders. Past meeting orders stay in the reports and in Caterer payable. You can bring them back later."
+    deleteNote="They can no longer log in or place orders. Past meeting orders stay in the reports and in Caterer Payable. You can bring them back later."
     details={(row) => (
       <>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
@@ -50,17 +50,17 @@ function MeetingForm({ row, close }: { row: MeetingRow | null; close(saved: bool
     if (await run(() => api(row ? `${PATH}/${row.id}` : PATH, { method: row ? 'PATCH' : 'POST', body }))) close(true);
   };
   return (
-    <Dialog title={row ? `Edit ${row.name}` : 'Add meeting account'} onClose={() => close(false)}>
+    <Dialog title={row ? `Edit ${row.name}` : 'Add Meeting Account'} onClose={() => close(false)}>
       <form onSubmit={submit} className="space-y-4" autoComplete="off">
         <Notice tone="wait">
-          No monthly wallet credits or spending limit. Everything ordered or paid by this account is recorded as <b>Payable by MMRC</b>.
+          No monthly coupons or spending limit. Everything ordered or paid by this account is recorded as <b>Payable by MMRC</b>.
         </Notice>
-        <Field label="Meeting name" placeholder="For example: Board Room" {...field('name')} maxLength={120} required />
-        <Field label="Email" type="email" hint="For 5 PM request reminders and 7 PM auto-debit notices" {...field('email')} maxLength={200} required />
+        <Field label="Meeting Name" placeholder="For example: Board Room" {...field('name')} maxLength={120} required />
+        <Field label="Email" type="email" hint="For 5 PM request reminders and 7 PM auto-accept notices" {...field('email')} maxLength={200} required />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Username" autoCapitalize="none" spellCheck={false} autoComplete="off" {...field('username')} maxLength={60} required />
           <Field
-            label={row ? 'New password (optional)' : 'Password'}
+            label={row ? 'New Password (optional)' : 'Password'}
             type="text"
             autoComplete="new-password"
             spellCheck={false}
@@ -70,7 +70,7 @@ function MeetingForm({ row, close }: { row: MeetingRow | null; close(saved: bool
           />
         </div>
         {error && Object.keys(error.fields).length === 0 && <Notice tone="due">{error.message}</Notice>}
-        <Button type="submit" wide busy={busy} className="min-h-12">{row ? 'Save changes' : 'Add meeting account'}</Button>
+        <Button type="submit" wide busy={busy} className="min-h-12">{row ? 'Save Changes' : 'Add Meeting Account'}</Button>
       </form>
     </Dialog>
   );

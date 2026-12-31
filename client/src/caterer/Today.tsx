@@ -13,7 +13,7 @@ import { useMasterMenu } from './MasterMenu.tsx';
 export const useToday = () => useQuery({ queryKey: ['today'], queryFn: () => api<TodayMenu>('/caterer/today') });
 
 const FOOD_MEALS = [{ id: 'breakfast', label: 'Breakfast' }, { id: 'lunch', label: 'Lunch' }, { id: 'snacks', label: 'Snacks' }] as const;
-const ALL_DAY = [{ id: 'all_day', label: 'All day' }] as const;
+const ALL_DAY = [{ id: 'all_day', label: 'All Day' }] as const;
 const keyOf = (itemId: number, meal: Meal) => `${itemId}:${meal}`;
 
 export function Today() {
@@ -57,17 +57,17 @@ function TodayForm({ menu, items: master }: { menu: TodayMenu; items: MenuItem[]
   if (items.length === 0) {
     return (
       <>
-        <PageTitle title="Today's menu" />
+        <PageTitle title="Today's Menu" />
         <Empty icon={UtensilsCrossed} title="Your master menu is empty">
           <p>Add items and get them approved by HR first.</p>
-          <Link to="/caterer/menu" className="mt-3 inline-block font-semibold text-teal-deep underline">Go to Change menu</Link>
+          <Link to="/caterer/menu" className="mt-3 inline-block font-semibold text-teal-deep underline">Go to Master Menu</Link>
         </Empty>
       </>
     );
   }
   return (
     <div className="mx-auto max-w-3xl pb-24 lg:pb-0">
-      <PageTitle title="Today's menu" note={menu.open ? 'The café is open. Employees see your changes as soon as you save.' : 'Tick what you are serving, then open the café.'}>
+      <PageTitle title="Today's Menu" note={menu.open ? 'The café is open. Employees see your changes as soon as you save.' : 'Tick what you are serving, then open the café.'}>
         <span className={`inline-flex items-center gap-2 rounded-full px-4 py-2 font-bold ${menu.open ? 'bg-food-wash text-food' : 'bg-ink/6 text-muted'}`}>
           <span aria-hidden className={`size-2.5 rounded-full ${menu.open ? 'bg-food' : 'bg-muted'}`} /> {menu.open ? 'Open' : 'Closed'}
         </span>
@@ -107,7 +107,7 @@ function TodayForm({ menu, items: master }: { menu: TodayMenu; items: MenuItem[]
           ? (
             <>
               <Button kind="danger" busy={busy} onClick={() => save(false, 'The café is closed.')}>Close café</Button>
-              <Button className="flex-1 lg:flex-none" busy={busy} disabled={!changed} onClick={() => save(true, "Today's menu is updated.")}>{changed ? 'Save changes' : 'No changes to save'}</Button>
+              <Button className="flex-1 lg:flex-none" busy={busy} disabled={!changed} onClick={() => save(true, "Today's menu is updated.")}>{changed ? 'Save Changes' : 'No changes to save'}</Button>
             </>
           )
           : <Button className="flex-1 lg:flex-none lg:px-10" busy={busy} disabled={ticked.size === 0} onClick={() => save(true, 'The café is open. Employees can order now.')}>Open café</Button>}

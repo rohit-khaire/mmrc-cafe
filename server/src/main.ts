@@ -17,7 +17,7 @@ const deps: Deps = { pool, config, clock: { now: () => new Date() }, events: new
 if (!/^(https:|http:\/\/localhost)/.test(config.publicUrl)) {
   console.warn(`PUBLIC_URL is ${config.publicUrl}. Without https, logins are not protected and phones refuse to open the camera.`);
 }
-if (!deps.mailer) console.warn('SMTP_URL is not set: auto-debit emails are recorded but not sent.');
+if (!deps.mailer) console.warn('SMTP_URL is not set: auto-accept emails are recorded but not sent.');
 
 const server = createApp(deps).listen(config.port, (error) => {
   if (error) throw error;

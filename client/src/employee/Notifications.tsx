@@ -14,8 +14,8 @@ import { owedFor, PayBreakdown, useWallet } from './wallet.tsx';
 const RESULT: Record<Exclude<RequestStatus, 'pending'>, { tone: 'food' | 'due' | 'wait' | 'plain'; text: string }> = {
   accepted: { tone: 'food', text: 'Accepted' },
   declined: { tone: 'due', text: 'Declined' },
-  auto_debited: { tone: 'wait', text: 'Auto-debited at 7 PM' },
-  withdrawn: { tone: 'plain', text: 'Withdrawn by the caterer' },
+  auto_debited: { tone: 'wait', text: 'Auto-Accepted at 7 PM' },
+  withdrawn: { tone: 'plain', text: 'Withdrawn by the Caterer' },
 };
 
 export function Notifications() {
@@ -32,7 +32,7 @@ export function Notifications() {
             : (
               <div className="space-y-4">
                 {waiting.map((request) => <OpenRequest key={request.id} request={request} />)}
-                {settled.length > 0 && <h2 className="pt-4 text-lg font-bold">Earlier requests</h2>}
+                {settled.length > 0 && <h2 className="pt-4 text-lg font-bold">Earlier Requests</h2>}
                 {settled.map((request) => {
                   const result = RESULT[request.status as keyof typeof RESULT];
                   return (
@@ -102,7 +102,7 @@ function OpenRequest({ request }: { request: RequestView }) {
       {request.modifyReason && (
         <p className="mb-3 rounded-xl bg-wash px-4 py-2.5 text-sm">You changed this from {formatINR(request.originalTotalPaise)} to <b>{formatINR(total)}</b>: “{request.modifyReason}”. Accept it to pay the new amount.</p>
       )}
-      <Notice tone="wait" className="mb-4">If you don't answer, {formatINR(total)} is debited automatically at 7:00 PM {dueToday ? 'today' : 'tomorrow'}.</Notice>
+      <Notice tone="wait" className="mb-4">If you don't answer, the request for {formatINR(total)} is auto-accepted at 7:00 PM {dueToday ? 'today' : 'tomorrow'}. Payment is processed automatically.</Notice>
       {wallet && <PayBreakdown wallet={wallet} amounts={amounts} agreed={agreed} onAgree={setAgreed} />}
       {error && <Notice tone="due" className="mt-3">{error.message}</Notice>}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -144,11 +144,11 @@ function ModifyDialog({ request, onClose, onDone }: { request: RequestView; onCl
             </li>
           ))}
         </ul>
-        <p className="flex justify-between text-lg font-bold"><span>New amount</span><span>{formatINR(total)}</span></p>
+        <p className="flex justify-between text-lg font-bold"><span>New Amount</span><span>{formatINR(total)}</span></p>
         <Field label="Reason" placeholder="For example: only one poha was ordered" maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
         {total === 0 && <Notice tone="wait">To remove every item, decline the request instead.</Notice>}
         {error && <Notice tone="due">{error.message}</Notice>}
-        <Button type="submit" wide busy={busy} disabled={total === 0 || !reason.trim()}>Save changes</Button>
+        <Button type="submit" wide busy={busy} disabled={total === 0 || !reason.trim()}>Save Changes</Button>
       </form>
     </Dialog>
   );

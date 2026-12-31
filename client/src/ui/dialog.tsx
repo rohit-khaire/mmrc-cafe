@@ -67,7 +67,7 @@ export function ConfirmDialog({ title, children, action, danger, onConfirm, onCl
         <div>{children}</div>
         {error && <Notice tone="due">{error.message}</Notice>}
         <div className="flex gap-3">
-          <Button kind="plain" className="flex-1" onClick={onClose}>Go back</Button>
+          <Button kind="plain" className="flex-1" onClick={onClose}>Go Back</Button>
           <Button kind={danger ? 'dangerSolid' : 'primary'} className="flex-1" busy={busy} onClick={async () => (await run(onConfirm)) && onClose()}>{action}</Button>
         </div>
       </div>
@@ -98,7 +98,7 @@ export function ReasonDialog({ title, note, action, placeholder, onSubmit, onClo
         </div>
         {error && <Notice tone="due">{error.message}</Notice>}
         <div className="flex gap-3">
-          <Button kind="plain" className="flex-1" onClick={onClose}>Go back</Button>
+          <Button kind="plain" className="flex-1" onClick={onClose}>Go Back</Button>
           <Button type="submit" kind="dangerSolid" className="flex-1" busy={busy} disabled={!reason.trim()}>{action}</Button>
         </div>
       </form>

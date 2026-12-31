@@ -73,7 +73,7 @@ function EmployeeForm({ row, close }: { row: EmployeeRow | null; close(saved: bo
   };
 
   return (
-    <Dialog title={row ? `Edit ${row.name}` : 'Add employee'} onClose={() => close(false)}>
+    <Dialog title={row ? `Edit ${row.name}` : 'Add Employee'} onClose={() => close(false)}>
       <form onSubmit={submit} className="space-y-4" autoComplete="off">
         <Field label="Name" {...field('name')} maxLength={120} required />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -85,14 +85,14 @@ function EmployeeForm({ row, close }: { row: EmployeeRow | null; close(saved: bo
             onChange={(department) => setForm({ ...form, department })}
             required
           >
-            <option value="">Select department</option>
+            <option value="">Select Department</option>
             {row?.department && !DEPARTMENTS.some((d) => d.toLowerCase() === row.department.trim().toLowerCase()) && (
               <option value={row.department} disabled>{row.department} (not allowed — choose another)</option>
             )}
             {DEPARTMENTS.map((dept) => <option key={dept} value={dept}>{dept}</option>)}
           </Select>
           <Field label="Employee ID (optional)" {...field('employeeCode')} maxLength={40} />
-          <Field label="Email" type="email" hint="For the 7 PM auto-debit notice" {...field('email')} maxLength={200} required />
+          <Field label="Email" type="email" hint="For the 7 PM auto-accept notice" {...field('email')} maxLength={200} required />
         </div>
         <div className={`rounded-xl border px-4 pt-2 pb-1 ${form.isSodexo ? 'border-tea/40 bg-tea-wash' : 'border-line'}`}>
           <Checkbox
@@ -130,7 +130,7 @@ function EmployeeForm({ row, close }: { row: EmployeeRow | null; close(saved: bo
             {isNewJoinee && (
               <div className="mt-3 grid gap-4 sm:grid-cols-2">
                 <Field
-                  label="Food balance (this month)"
+                  label="Food Balance (this month)"
                   prefix="₹"
                   inputMode="decimal"
                   placeholder={form.isSodexo ? '0' : 'e.g. 500'}
@@ -145,7 +145,7 @@ function EmployeeForm({ row, close }: { row: EmployeeRow | null; close(saved: bo
                   required
                 />
                 <Field
-                  label="Tea balance (this month)"
+                  label="Tea Balance (this month)"
                   prefix="₹"
                   inputMode="decimal"
                   placeholder="e.g. 300"
@@ -165,13 +165,13 @@ function EmployeeForm({ row, close }: { row: EmployeeRow | null; close(saved: bo
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Username" autoCapitalize="none" spellCheck={false} autoComplete="off" {...field('username')} maxLength={60} required />
           <Field
-            label={row ? 'New password (optional)' : 'Password'} type="text" autoComplete="new-password" spellCheck={false}
+            label={row ? 'New Password (optional)' : 'Password'} type="text" autoComplete="new-password" spellCheck={false}
             hint={row ? 'Leave empty to keep the current one' : 'At least 8 characters. Tell it to the employee.'} {...field('password')} required={!row}
           />
         </div>
         {error && Object.keys(error.fields).length === 0 && <Notice tone="due">{error.message}</Notice>}
         <Button type="submit" wide busy={busy} className="min-h-12">
-          {row ? 'Save changes' : creditTotal !== null ? `Add employee and credit ${formatINR(creditTotal)}` : 'Add employee'}
+          {row ? 'Save Changes' : creditTotal !== null ? `Add employee and credit ${formatINR(creditTotal)}` : 'Add Employee'}
         </Button>
       </form>
     </Dialog>
