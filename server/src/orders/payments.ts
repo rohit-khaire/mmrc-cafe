@@ -1,6 +1,6 @@
 import { istDate, type Amounts, type Category, type OrderSource, type PaymentResult, type Split } from '@mmrc/shared';
 import type { Db, Tx } from '../db.ts';
-import { conflict } from '../errors.ts';
+import { AppError, conflict } from '../errors.ts';
 import { charge, type Account, type PaymentType } from '../money/accounts.ts';
 
 export interface PricedLine {
@@ -48,6 +48,7 @@ export interface PaidOrderInput {
   amounts: Amounts;
   lines?: PricedLine[];
   deliverTo?: string;
+  meetingName?: string;
   clientKey?: string;
   agreedOutstandingPaise: number | null;
   now: Date;
@@ -57,12 +58,18 @@ export interface PaidOrderInput {
 export async function createPaidOrder(
   tx: Tx, account: Account, input: PaidOrderInput,
 ): Promise<{ orderId: number; transactionId: number; split: Split }> {
+  const meetingName = account.isMeeting ? input.meetingName || null : null;
+  // Only the 7 PM debit may go without a name: nobody is there to type one.
+  if (account.isMeeting && !meetingName && input.type !== 'auto_debit') {
+    const message = 'Enter the meeting name. Nothing was charged.';
+    throw new AppError(400, 'MEETING_NAME', message, { fields: { meetingName: message } });
+  }
   const { rows } = await tx.query<{ id: number }>(
-    `INSERT INTO orders (caterer_id, employee_id, source, status, food_paise, tea_paise, deliver_to, placed_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+    `INSERT INTO orders (caterer_id, employee_id, source, status, food_paise, tea_paise, deliver_to, placed_at, meeting_name)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
     [
       input.catererId, account.employeeId, input.source, input.source === 'cabin' ? 'placed' : 'completed',
-      input.amounts.food, input.amounts.tea, input.deliverTo ?? null, input.now,
+      input.amounts.food, input.amounts.tea, input.deliverTo ?? null, input.now, meetingName,
     ],
   );
   const orderId = rows[0]!.id;

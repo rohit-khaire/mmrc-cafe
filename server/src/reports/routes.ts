@@ -3,11 +3,12 @@ import { readQuery, type Ctx, type Route } from '../http.ts';
 import { runBalanceCheck } from '../money/balanceCheck.ts';
 import { buildExcel, type ReportName } from './excel.ts';
 import {
-  outstandingReport, payableReport, periodQuery, summaryReport, transactionsQuery, transactionsReport, usageReport,
+  meetingReport, outstandingReport, payableReport, periodQuery, summaryReport, transactionsQuery, transactionsReport, usageReport,
 } from './queries.ts';
 
 const screens: Record<ReportName, (ctx: Ctx) => Promise<unknown>> = {
   payable: (ctx) => payableReport(ctx.deps.pool, readQuery(ctx, periodQuery)),
+  meetings: (ctx) => meetingReport(ctx.deps.pool, readQuery(ctx, periodQuery)),
   usage: (ctx) => usageReport(ctx.deps.pool, readQuery(ctx, periodQuery)),
   summary: (ctx) => summaryReport(ctx.deps.pool, readQuery(ctx, periodQuery)),
   outstanding: (ctx) => outstandingReport(ctx.deps.pool, readQuery(ctx, periodQuery)),

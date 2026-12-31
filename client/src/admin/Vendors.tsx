@@ -17,7 +17,7 @@ export const Vendors = () => (
       <>
         <p className="font-semibold break-words">{row.businessName}</p>
         <p className="text-sm text-muted">{[row.contactPerson, row.phone, row.email].filter(Boolean).join(' · ') || 'No contact details'}</p>
-        <p className="text-sm break-words text-muted">Login: {row.username}</p>
+        <p className="text-sm break-words text-muted">Login: {row.username}{!row.email && ' · No email'}</p>
       </>
     )}
     form={(row, close) => <VendorForm row={row} close={close} />}
@@ -40,6 +40,7 @@ function VendorForm({ row, close }: { row: CatererRow | null; close(saved: boole
   return (
     <Dialog title={row ? `Edit ${row.businessName}` : 'Add vendor'} onClose={() => close(false)}>
       <form onSubmit={submit} className="space-y-4" autoComplete="off">
+        {row && !row.email && <Notice tone="wait">This vendor has no email yet. Add it to save any change.</Notice>}
         <Field label="Business name" {...field('businessName')} maxLength={120} required />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Contact person" {...field('contactPerson')} maxLength={120} />

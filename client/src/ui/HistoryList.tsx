@@ -72,7 +72,7 @@ function Row({ row, view }: { row: HistoryRow; view: 'employee' | 'caterer' }) {
           <span className="flex gap-1">
             {food !== 0 && <Badge tone="food">Food</Badge>}
             {tea !== 0 && <Badge tone="tea">Tea</Badge>}
-            {owed > 0 && <Badge tone="due">Outstanding</Badge>}
+            {owed > 0 && (row.isMeeting ? <Badge>MMRC pays</Badge> : <Badge tone="due">Outstanding</Badge>)}
           </span>
         </span>
       </summary>
@@ -81,9 +81,11 @@ function Row({ row, view }: { row: HistoryRow; view: 'employee' | 'caterer' }) {
         <dt>Time</dt><dd>{showDateTime(row.at)}</dd>
         {view === 'caterer' && person && <><dt>Employee</dt><dd>{person}</dd></>}
         {row.items && <><dt>Items</dt><dd>{row.items}</dd></>}
+        {view === 'employee' && row.peonName && <><dt>Peon</dt><dd className="break-words">{row.peonName}</dd></>}
         {food !== 0 && <><dt>Food</dt><dd>{formatINR(Math.abs(food))}</dd></>}
         {tea !== 0 && <><dt>Tea</dt><dd>{formatINR(Math.abs(tea))}</dd></>}
-        {owed !== 0 && <><dt>{owed > 0 ? 'Added to outstanding' : 'Taken off outstanding'}</dt><dd>{formatINR(Math.abs(owed))}</dd></>}
+        {row.meetingName && <><dt>Meeting</dt><dd className="break-words">{row.meetingName}</dd></>}
+        {owed !== 0 && <><dt>{row.isMeeting ? (owed > 0 ? 'Paid by MMRC' : 'Taken off MMRC’s bill') : owed > 0 ? 'Added to outstanding' : 'Taken off outstanding'}</dt><dd>{formatINR(Math.abs(owed))}</dd></>}
         {row.note && <><dt>Note</dt><dd>{row.note}</dd></>}
       </dl>
     </details>

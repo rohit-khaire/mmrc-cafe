@@ -11,6 +11,14 @@ import { Notice } from '../ui/display.tsx';
 import { useAction } from '../ui/dialog.tsx';
 import { DayLine } from './DayLine.tsx';
 
+// Why a Microsoft sign-in came back here.
+const SSO_PROBLEMS: Record<string, string> = {
+  no_account: 'No active MMRC Café login uses this Microsoft email. Ask HR to add it, or log in with your password.',
+  other_account: 'This email is linked to a different Microsoft account. Ask HR for help, or log in with your password.',
+  cancelled: 'Microsoft sign-in was cancelled.',
+  failed: 'Microsoft sign-in did not work. Try again, or log in with your password.',
+};
+
 const ROLES = [
   { id: 'employee', label: 'Employee' },
   { id: 'caterer', label: 'Caterer' },
@@ -29,9 +37,18 @@ export function Login() {
   const [captchaText, setCaptchaText] = useState('');
   const [show, setShow] = useState(false);
   const { busy, error, run } = useAction();
+  const [wantsPassword, setWantsPassword] = useState(false);
+  const options = useQuery({
+    queryKey: ['auth-options'], queryFn: () => api<{ microsoft: { demo: boolean } | null }>('/auth/options'), staleTime: Infinity,
+  });
+  // Caterers are outside vendors, so they always use a password. If the options can't load, so does everyone.
+  const microsoft = role === 'caterer' ? null : options.data?.microsoft;
+  const choosing = role !== 'caterer' && options.isPending;
+  const showPassword = !choosing && (!microsoft || wantsPassword);
+  const ssoProblem = SSO_PROBLEMS[params.get('sso') ?? ''];
   const captcha = useQuery({
     queryKey: ['captcha'], queryFn: () => api<{ id: string; svg: string }>('/auth/captcha'),
-    staleTime: Infinity, gcTime: 0, refetchOnReconnect: false, refetchInterval: false,
+    staleTime: Infinity, gcTime: 0, refetchOnReconnect: false, refetchInterval: false, enabled: showPassword,
   });
 
   // The page asked for before login, or this person's own home page.
@@ -65,27 +82,44 @@ export function Login() {
           </div>
           <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">Log in</h1>
           <Choice label="Log in as" options={ROLES} value={role} onChange={(id) => setRole(id)} />
-          <Field label="Username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} error={error?.fields.username} required />
-          <div className="relative">
-            <Field label="Password" type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={error?.fields.password} required className="[&_input]:pr-12" />
-            <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute top-[26px] right-0 flex size-11 items-center justify-center text-muted hover:text-ink">
-              {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
-            </button>
-          </div>
-          <div>
-            <div className="mb-3 flex items-center gap-2">
-              <div className="flex h-15 flex-1 items-center justify-center overflow-hidden rounded-xl border border-line bg-white">
-                {captcha.data
-                  ? <img src={`data:image/svg+xml;utf8,${encodeURIComponent(captcha.data.svg)}`} alt="Captcha: five letters or numbers to type below" className="h-14" />
-                  : <span className="text-sm text-muted">{captcha.error ? 'Could not load the captcha' : 'Loading captcha'}</span>}
-              </div>
-              <Button kind="plain" onClick={() => captcha.refetch()} aria-label="Show a different captcha" className="size-15 shrink-0 px-0!"><RefreshCw className={`size-5 ${captcha.isFetching ? 'animate-spin' : ''}`} /></Button>
+          {ssoProblem && <Notice tone={params.get('sso') === 'cancelled' ? 'wait' : 'due'}>{ssoProblem}</Notice>}
+          {choosing && <p className="text-sm text-muted">Loading</p>}
+          {microsoft && (
+            <div className="space-y-3">
+              <a
+                href={`/api/auth/microsoft/start?role=${role}&next=${encodeURIComponent(next)}`}
+                className="flex min-h-12 w-full items-center justify-center rounded-xl bg-teal-deep px-4 text-base font-semibold text-white transition-colors hover:bg-teal-press"
+              >Sign in with Microsoft</a>
+              <p className="text-center text-sm text-muted">{microsoft.demo ? 'Demo mode: not connected to Microsoft yet.' : 'Use your MMRC work account.'}</p>
+              {!wantsPassword && <Button kind="quiet" wide onClick={() => setWantsPassword(true)}>Use username and password instead</Button>}
+              {wantsPassword && <p className="border-t border-line pt-4 text-center text-sm text-muted">or use your username and password</p>}
             </div>
-            <Field label="Type the text shown above" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={8} value={captchaText} onChange={(e) => setCaptchaText(e.target.value)} error={error?.fields.captchaText} required />
-          </div>
-          {error && <Notice tone="due">{error.message}</Notice>}
-          <Button type="submit" busy={busy} wide className="min-h-12 text-base">Log in</Button>
-          <p className="text-center text-sm text-muted">Forgot your password? Ask HR to reset it.</p>
+          )}
+          {showPassword && (
+            <>
+              <Field label="Username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} error={error?.fields.username} required />
+              <div className="relative">
+                <Field label="Password" type={show ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={error?.fields.password} required className="[&_input]:pr-12" />
+                <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Hide password' : 'Show password'} className="absolute top-[26px] right-0 flex size-11 items-center justify-center text-muted hover:text-ink">
+                  {show ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+                </button>
+              </div>
+              <div>
+                <div className="mb-3 flex items-center gap-2">
+                  <div className="flex h-15 flex-1 items-center justify-center overflow-hidden rounded-xl border border-line bg-white">
+                    {captcha.data
+                      ? <img src={`data:image/svg+xml;utf8,${encodeURIComponent(captcha.data.svg)}`} alt="Captcha: five letters or numbers to type below" className="h-14" />
+                      : <span className="text-sm text-muted">{captcha.error ? 'Could not load the captcha' : 'Loading captcha'}</span>}
+                  </div>
+                  <Button kind="plain" onClick={() => captcha.refetch()} aria-label="Show a different captcha" className="size-15 shrink-0 px-0!"><RefreshCw className={`size-5 ${captcha.isFetching ? 'animate-spin' : ''}`} /></Button>
+                </div>
+                <Field label="Type the text shown above" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={8} value={captchaText} onChange={(e) => setCaptchaText(e.target.value)} error={error?.fields.captchaText} required />
+              </div>
+              {error && <Notice tone="due">{error.message}</Notice>}
+              <Button type="submit" kind={microsoft ? 'plain' : 'primary'} busy={busy} wide className="min-h-12 text-base">Log in</Button>
+              <p className="text-center text-sm text-muted">Forgot your password? Ask HR to reset it.</p>
+            </>
+          )}
         </form>
       </main>
     </div>

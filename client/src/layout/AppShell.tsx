@@ -1,7 +1,8 @@
 import { Ellipsis, type LucideIcon } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { useUser } from '../auth.tsx';
+import { syncPush } from '../push.ts';
 import { useLive } from '../live.ts';
 import { Button } from '../ui/controls.tsx';
 import { Dialog } from '../ui/dialog.tsx';
@@ -27,6 +28,9 @@ const PHONE_SLOTS = 5;
 export function AppShell({ nav, header }: { nav: NavItem[]; header?: ReactNode }) {
   useLive();
   const user = useUser();
+  useEffect(() => {
+    void syncPush().catch(() => {});
+  }, [user.id]);
   const { pathname } = useLocation();
   const [open, setOpen] = useState<'account' | 'more' | null>(null);
   const fits = nav.length <= PHONE_SLOTS;
@@ -72,6 +76,14 @@ export function AppShell({ nav, header }: { nav: NavItem[]; header?: ReactNode }
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span>You are still using the default password. Change it before the café goes live.</span>
                 <Button kind="plain" onClick={() => setOpen('account')}>Change password</Button>
+              </div>
+            </Notice>
+          )}
+          {user.role === 'super_admin' && !user.email && (
+            <Notice tone="wait" className="no-print mb-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span>Your account has no email address yet. Add it now.</span>
+                <Button kind="plain" onClick={() => setOpen('account')}>Add email</Button>
               </div>
             </Notice>
           )}

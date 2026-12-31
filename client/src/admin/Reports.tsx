@@ -7,10 +7,11 @@ import { Button, Field, Select } from '../ui/controls.tsx';
 import { useAction } from '../ui/dialog.tsx';
 import { Card, PageTitle } from '../ui/display.tsx';
 import { showDate, showDateTime, showMonth } from '../ui/format.ts';
-import { OutstandingTable, PayableTable, SummaryTable, TransactionsTable, UsageTable } from './ReportTables.tsx';
+import { MeetingTable, OutstandingTable, PayableTable, SummaryTable, TransactionsTable, UsageTable } from './ReportTables.tsx';
 
 const REPORTS = [
   { id: 'payable', label: 'Caterer payable' },
+  { id: 'meetings', label: 'Meeting refreshments' },
   { id: 'usage', label: 'Employee usage' },
   { id: 'summary', label: 'Monthly summary' },
   { id: 'outstanding', label: 'Outstanding' },
@@ -122,6 +123,7 @@ export function Reports() {
       </div>
 
       {valid && report === 'payable' && <PayableTable query={query.toString()} drill={drill} />}
+      {valid && report === 'meetings' && <MeetingTable query={query.toString()} drill={drill} />}
       {valid && report === 'usage' && <UsageTable query={query.toString()} drill={drill} />}
       {valid && report === 'summary' && <SummaryTable query={query.toString()} drill={drill} />}
       {valid && report === 'outstanding' && <OutstandingTable query={query.toString()} drill={drill} />}

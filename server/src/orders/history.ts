@@ -9,9 +9,11 @@ import { likePattern } from '../people/common.ts';
 
 export const HISTORY = `
   SELECT t.id, t.type, t.created_at AS at, t.business_date AS "businessDate", t.order_id AS "orderId", t.note,
+         e.is_meeting AS "isMeeting", (SELECT o.meeting_name FROM orders o WHERE o.id = t.order_id) AS "meetingName",
          json_build_object('id', e.user_id, 'name', e.name, 'designation', e.designation, 'department', e.department) AS employee,
          c.business_name AS "catererName", l.*,
          (SELECT string_agg(i.name || ' × ' || i.quantity, ', ' ORDER BY i.id) FROM order_items i WHERE i.order_id = t.order_id) AS items,
+         (SELECT r.peon_name FROM payment_requests r WHERE r.order_id = t.order_id) AS "peonName",
          CASE WHEN t.actor_id IS NULL THEN NULL
               ELSE coalesce((SELECT name FROM employees WHERE user_id = t.actor_id),
                             (SELECT business_name FROM caterers WHERE user_id = t.actor_id), 'HR') END AS "actorName"
@@ -58,7 +60,7 @@ export const historyRoutes: Route[] = [
         `SELECT json_build_object('id', e.user_id, 'name', e.name, 'designation', e.designation, 'department', e.department) AS employee,
                 o.balance_paise AS "balancePaise", u.is_active AS "isActive"
            FROM outstanding_balances o JOIN employees e ON e.user_id = o.employee_id JOIN users u ON u.id = o.employee_id
-          WHERE o.caterer_id = $1 AND o.balance_paise <> 0 ORDER BY o.balance_paise DESC, lower(e.name)`, [user.id]);
+          WHERE o.caterer_id = $1 AND o.balance_paise <> 0 AND NOT e.is_meeting ORDER BY o.balance_paise DESC, lower(e.name)`, [user.id]);
       return rows;
     },
   },
@@ -71,7 +73,7 @@ export const historyRoutes: Route[] = [
              FROM outstanding_balances o
              JOIN employees e ON e.user_id = o.employee_id
              JOIN caterers c ON c.user_id = o.caterer_id
-            WHERE o.caterer_id = $1 AND o.balance_paise > 0 AND e.email IS NOT NULL
+            WHERE o.caterer_id = $1 AND o.balance_paise > 0 AND e.email IS NOT NULL AND NOT e.is_meeting
             ORDER BY lower(e.name), e.user_id`, [user.id]);
         if (rows.length > 0 && !deps.mailer) {
           throw new AppError(503, 'MAIL_UNAVAILABLE', 'Email is not configured. Set up SMTP before sending reminders.');

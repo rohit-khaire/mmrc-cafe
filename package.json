@@ -15,6 +15,7 @@
     "db:up": "docker compose up -d --wait db",
     "db:down": "docker compose stop db",
     "dev": "concurrently -k -n server,client -c cyan,magenta \"npm run dev -w server\" \"npm run dev -w client\"",
+    "demo": "concurrently -k -n server,client -c cyan,magenta \"npm run demo -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client && npm run build -w server",
     "start": "npm run start -w server",
     "test": "npm run test -w shared && npm run test -w server && npm run test -w client",

@@ -9,8 +9,8 @@ import { queuePendingRequestReminders, sendDueEmails } from './mailer.ts';
 /** Lapses and refills every account that is behind. Accounts used since midnight are already up to date. */
 export async function refillDueAccounts(deps: Deps): Promise<void> {
   const { rows } = await deps.pool.query<{ employee_id: number }>(
-    `SELECT a.employee_id FROM employee_accounts a JOIN users u ON u.id = a.employee_id
-      WHERE a.wallet_month < $1 OR (u.is_active AND (a.credited_month IS NULL OR a.credited_month < $1)) ORDER BY a.employee_id`,
+    `SELECT a.employee_id FROM employee_accounts a JOIN users u ON u.id = a.employee_id JOIN employees e ON e.user_id = a.employee_id
+      WHERE a.wallet_month < $1 OR (u.is_active AND NOT e.is_meeting AND (a.credited_month IS NULL OR a.credited_month < $1)) ORDER BY a.employee_id`,
     [istMonth(deps.clock.now())]);
   for (const { employee_id } of rows) {
     await withTx(deps.pool, (tx) => lockAccount(tx, employee_id, deps.clock.now()))

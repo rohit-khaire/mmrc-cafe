@@ -1,4 +1,4 @@
-import type { Amounts, Category, Meal, Role } from './constants.ts';
+import type { Category, Meal, Role } from './constants.ts';
 import type { Split } from './money.ts';
 
 export type OrderStatus = 'placed' | 'out_for_delivery' | 'delivered' | 'completed' | 'cancelled';
@@ -25,6 +25,8 @@ export interface SessionUser {
   username: string;
   name: string;
   mustChangePassword: boolean;
+  /** Sent for the super admin only, who sets it in the account window. Null until then. */
+  email?: string | null;
 }
 
 export interface Page<T> {
@@ -40,8 +42,23 @@ export interface EmployeeRow {
   department: string;
   email: string | null;
   isSodexo: boolean;
+  isMeeting: boolean;
   username: string;
   isActive: boolean;
+}
+
+/** The amounts credited each month from `month` ('YYYY-MM-01') on. Sodexo gets the Tea amount only. */
+export interface AllowanceRate {
+  month: string;
+  foodPaise: number;
+  teaPaise: number;
+}
+
+export interface AllowanceSettings {
+  /** This month in India, and the amounts it gets. */
+  current: AllowanceRate;
+  /** Changes that have not started, soonest first. */
+  scheduled: AllowanceRate[];
 }
 
 export interface CatererRow {
@@ -99,22 +116,11 @@ export interface EmployeeMenu {
   items: TodayItem[];
 }
 
-export interface AllowanceSettings {
-  /** First day of the active month ('YYYY-MM-01'). */
-  currentMonth: string;
-  /** Allowance in effect for the current month. */
-  current: Amounts;
-  /** First day of next month ('YYYY-MM-01'). */
-  nextMonth: string;
-  /** Allowance scheduled for next month onwards, or null if unchanged. */
-  scheduled: Amounts | null;
-  updatedAt: string | null;
-}
-
 export interface Wallet {
   foodPaise: number;
   teaPaise: number;
   isSodexo: boolean;
+  isMeeting: boolean;
   /** Owed to all caterers. Below zero is a credit. */
   outstandingPaise: number;
   lastDeliverTo: string | null;
@@ -125,6 +131,11 @@ export interface PersonSummary {
   name: string;
   designation: string;
   department: string;
+}
+
+/** The helpers an employee has saved, offered to the caterer as quick picks. */
+export interface HelperNames {
+  names: string[];
 }
 
 export interface OrderLine {
@@ -144,13 +155,17 @@ export interface OrderView {
   teaPaise: number;
   /** The part that went to outstanding when it was paid. */
   outstandingPaise: number;
+  /** On a meeting account, MMRC pays the outstanding part. */
+  isMeeting: boolean;
+  meetingName: string | null;
   items: OrderLine[];
   deliverTo: string | null;
   cancelReason: string | null;
   placedAt: string;
   dispatchedAt: string | null;
   deliveredAt: string | null;
-  deliveredByRole: 'employee' | 'caterer' | null;
+  /** Who marked it delivered. Null until then, and on orders delivered before this was saved. */
+  deliveredByRole: Role | null;
   cancelledAt: string | null;
 }
 
@@ -181,10 +196,11 @@ export interface RequestLine {
 
 export interface RequestView {
   id: number;
+  /** Who the caterer gave the order to. Null on requests sent before this was asked. */
+  peonName: string | null;
   status: RequestStatus;
   employee: PersonSummary;
   catererName: string;
-  peonName: string | null;
   items: RequestLine[];
   foodPaise: number;
   teaPaise: number;
@@ -211,8 +227,12 @@ export interface HistoryRow {
   outstandingFoodPaise: number;
   outstandingTeaPaise: number;
   collectedPaise: number;
+  isMeeting: boolean;
+  meetingName: string | null;
   /** What was bought, such as "Poha × 2, Tea × 1". Counter payments have no items. */
   items: string | null;
+  /** Who collected it, on a Send request entry. Null on every other entry, and on requests sent before this was asked. */
+  peonName: string | null;
   note: string | null;
   actorName: string | null;
 }
@@ -233,6 +253,8 @@ export interface PayableDay {
   foodPaise: number;
   teaPaise: number;
   refundPaise: number;
+  /** Meeting refreshments, net of cancellations. Included in payablePaise. */
+  meetingPaise: number;
   payablePaise: number;
   outstandingPaise: number;
 }
@@ -247,12 +269,26 @@ export interface PayableReport {
     teaPaise: number;
     foodRefundPaise: number;
     teaRefundPaise: number;
+    meetingPaise: number;
     payablePaise: number;
     /** Paid by employees, not by MMRC. For information only. */
     outstandingPaise: number;
     days: PayableDay[];
   }[];
   totalPayablePaise: number;
+}
+
+/** One charge to a meeting account, or one cancellation (amount below zero). */
+export interface MeetingRow {
+  id: number;
+  date: string;
+  account: PersonSummary;
+  catererName: string;
+  meetingName: string | null;
+  deliverTo: string | null;
+  items: string | null;
+  amountPaise: number;
+  cancelled: boolean;
 }
 
 export interface UsageRow {

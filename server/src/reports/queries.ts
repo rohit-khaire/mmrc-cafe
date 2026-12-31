@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type {
-  HistoryRow, OutstandingReportRow, PayableDay, PayableReport, SummaryRow, TransactionsReport, UsageRow,
+  HistoryRow, MeetingRow, OutstandingReportRow, PayableDay, PayableReport, SummaryRow, TransactionsReport, UsageRow,
 } from '@mmrc/shared';
 import type { Db } from '../db.ts';
 import { HISTORY } from '../orders/history.ts';
@@ -39,16 +39,18 @@ const PERSON = `json_build_object('id', e.user_id, 'name', e.name, 'designation'
 export async function payableReport(db: Db, { from, to, catererId }: Period): Promise<PayableReport> {
   const { rows } = await db.query<{
     catererId: number; catererName: string; date: string;
-    food: number; tea: number; foodRefund: number; teaRefund: number; outstanding: number;
+    food: number; tea: number; foodRefund: number; teaRefund: number; meeting: number; outstanding: number;
   }>(
     `SELECT l.caterer_id AS "catererId", c.business_name AS "catererName", l.business_date AS date,
             coalesce(-sum(l.amount_paise) FILTER (WHERE l.account = 'food' AND t.type <> 'refund'), 0) AS food,
             coalesce(-sum(l.amount_paise) FILTER (WHERE l.account = 'tea' AND t.type <> 'refund'), 0) AS tea,
             coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'food' AND t.type = 'refund'), 0) AS "foodRefund",
             coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'tea' AND t.type = 'refund'), 0) AS "teaRefund",
-            coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'outstanding' AND l.category IS NOT NULL), 0) AS outstanding
+            coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'outstanding' AND l.category IS NOT NULL AND e.is_meeting), 0) AS meeting,
+            coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'outstanding' AND l.category IS NOT NULL AND NOT e.is_meeting), 0) AS outstanding
        FROM ledger_entries l
        JOIN transactions t ON t.id = l.transaction_id AND t.type <> 'collection'
+       JOIN employees e ON e.user_id = l.employee_id
        JOIN caterers c ON c.user_id = l.caterer_id
       WHERE l.business_date BETWEEN $1 AND $2 AND ($3::bigint IS NULL OR l.caterer_id = $3)
       GROUP BY l.caterer_id, c.business_name, l.business_date
@@ -60,20 +62,21 @@ export async function payableReport(db: Db, { from, to, catererId }: Period): Pr
     if (caterer?.catererId !== row.catererId) {
       caterer = {
         catererId: row.catererId, catererName: row.catererName, foodPaise: 0, teaPaise: 0, foodRefundPaise: 0, teaRefundPaise: 0,
-        payablePaise: 0, outstandingPaise: 0, days: [],
+        meetingPaise: 0, payablePaise: 0, outstandingPaise: 0, days: [],
       };
       report.caterers.push(caterer);
     }
     const refundPaise = row.foodRefund + row.teaRefund;
     const day: PayableDay = {
-      date: row.date, foodPaise: row.food, teaPaise: row.tea, refundPaise,
-      payablePaise: row.food + row.tea - refundPaise, outstandingPaise: row.outstanding,
+      date: row.date, foodPaise: row.food, teaPaise: row.tea, refundPaise, meetingPaise: row.meeting,
+      payablePaise: row.food + row.tea - refundPaise + row.meeting, outstandingPaise: row.outstanding,
     };
     caterer!.days.push(day);
     caterer!.foodPaise += row.food;
     caterer!.teaPaise += row.tea;
     caterer!.foodRefundPaise += row.foodRefund;
     caterer!.teaRefundPaise += row.teaRefund;
+    caterer!.meetingPaise += row.meeting;
     caterer!.payablePaise += day.payablePaise;
     caterer!.outstandingPaise += row.outstanding;
     report.totalPayablePaise += day.payablePaise;
@@ -94,7 +97,7 @@ export async function usageReport(db: Db, { from, to, catererId }: Period): Prom
            FROM ledger_entries l JOIN transactions t ON t.id = l.transaction_id
           WHERE l.business_date BETWEEN $1 AND $2 AND ($3::bigint IS NULL OR l.caterer_id IS NULL OR l.caterer_id = $3)
           GROUP BY l.employee_id
-       ) s JOIN employees e ON e.user_id = s.employee_id
+       ) s JOIN employees e ON e.user_id = s.employee_id AND NOT e.is_meeting
       ORDER BY lower(e.name), e.user_id`, [from, to, catererId ?? null]);
   return rows.map(({ employee_id: _, ...row }: UsageRow & { employee_id?: number }) => row);
 }
@@ -135,8 +138,25 @@ export async function outstandingReport(db: Db, { from, to, catererId }: Period)
            FROM ledger_entries l
           WHERE l.employee_id = o.employee_id AND l.caterer_id = o.caterer_id AND l.account = 'outstanding' AND l.business_date BETWEEN $1 AND $2
        ) p
-      WHERE ($3::bigint IS NULL OR o.caterer_id = $3) AND (p.added <> 0 OR p.collected <> 0 OR o.balance_paise <> 0)
+      WHERE NOT e.is_meeting AND ($3::bigint IS NULL OR o.caterer_id = $3) AND (p.added <> 0 OR p.collected <> 0 OR o.balance_paise <> 0)
       ORDER BY o.balance_paise DESC, lower(e.name), o.caterer_id`, [from, to, catererId ?? null]);
+  return rows;
+}
+
+/** Every charge and cancellation on meeting accounts. It adds up to the "Meetings" part of caterer payable. */
+export async function meetingReport(db: Db, { from, to, catererId }: Period): Promise<MeetingRow[]> {
+  const { rows } = await db.query<MeetingRow>(
+    `SELECT t.id, t.business_date AS date, ${PERSON} AS account, c.business_name AS "catererName",
+            o.meeting_name AS "meetingName", o.deliver_to AS "deliverTo", t.type = 'refund' AS cancelled,
+            (SELECT string_agg(i.name || ' × ' || i.quantity, ', ' ORDER BY i.id) FROM order_items i WHERE i.order_id = o.id) AS items,
+            (SELECT sum(amount_paise)::bigint FROM ledger_entries
+              WHERE transaction_id = t.id AND account = 'outstanding' AND category IS NOT NULL) AS "amountPaise"
+       FROM transactions t
+       JOIN employees e ON e.user_id = t.employee_id AND e.is_meeting
+       JOIN orders o ON o.id = t.order_id
+       JOIN caterers c ON c.user_id = t.caterer_id
+      WHERE t.business_date BETWEEN $1 AND $2 AND ($3::bigint IS NULL OR t.caterer_id = $3)
+      ORDER BY t.business_date, t.id`, [from, to, catererId ?? null]);
   return rows;
 }
 

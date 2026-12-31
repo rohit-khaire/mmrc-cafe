@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, FileSearch } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
-  formatINR, monthEnd, type HistoryRow, type OutstandingReportRow, type PayableReport, type PersonSummary, type SummaryRow, type TransactionsReport, type UsageRow,
+  formatINR, monthEnd, type HistoryRow, type MeetingRow, type OutstandingReportRow, type PayableReport, type PersonSummary, type SummaryRow, type TransactionsReport, type UsageRow,
 } from '@mmrc/shared';
 import { api } from '../api.ts';
 import { Button } from '../ui/controls.tsx';
@@ -99,7 +99,7 @@ export function PayableTable({ query, drill }: { query: string; drill: Drill }) 
           <Card className="p-5 lg:p-6">
             <p className="font-semibold text-muted">MMRC owes {caterers.length === 1 ? caterers[0]!.catererName : 'all caterers'}</p>
             <p className="text-4xl font-extrabold tracking-tight lg:text-5xl">{formatINR(totalPayablePaise)}</p>
-            <p className="mt-2 text-muted">Money spent from the wallets, minus refunds. Outstanding is not included, because employees pay it themselves.</p>
+            <p className="mt-2 text-muted">Money spent from the wallets, minus refunds, plus meeting refreshments. Employees' outstanding is not included, because they pay it themselves.</p>
           </Card>
           {caterers.map((caterer) => (
             <section key={caterer.catererId} aria-labelledby={`caterer-${caterer.catererId}`}>
@@ -115,12 +115,42 @@ export function PayableTable({ query, drill }: { query: string; drill: Drill }) 
                   { head: 'Food', money: true, cell: (day) => formatINR(day.foodPaise), total: formatINR(caterer.foodPaise) },
                   { head: 'Tea', money: true, cell: (day) => formatINR(day.teaPaise), total: formatINR(caterer.teaPaise) },
                   { head: 'Refunds', money: true, cell: (day) => (day.refundPaise ? formatINR(-day.refundPaise) : formatINR(0)), total: formatINR(-(caterer.foodRefundPaise + caterer.teaRefundPaise) || 0) },
+                  { head: 'Meetings', money: true, cell: (day) => formatINR(day.meetingPaise), total: formatINR(caterer.meetingPaise) },
                   { head: 'MMRC pays', money: true, strong: true, cell: (day) => formatINR(day.payablePaise), total: formatINR(caterer.payablePaise) },
                   { head: 'Employees pay', money: true, cell: (day) => <span className="text-muted">{formatINR(day.outstandingPaise)}</span>, total: <span className="font-normal text-muted">{formatINR(caterer.outstandingPaise)}</span> },
                 ]}
               />
             </section>
           ))}
+        </div>
+      ))}
+    </Loaded>
+  );
+}
+
+export function MeetingTable({ query, drill }: { query: string; drill: Drill }) {
+  const report = useReport<MeetingRow[]>('meetings', query);
+  const totalsBy = (rows: MeetingRow[], key: (row: MeetingRow) => string) =>
+    [...rows.reduce((totals, row) => totals.set(key(row), (totals.get(key(row)) ?? 0) + row.amountPaise), new Map<string, number>())];
+  return (
+    <Loaded query={report}>
+      {(rows) => (rows.length === 0 ? <Nothing /> : (
+        <div className="space-y-5">
+          <Card className="grid gap-5 p-5 sm:grid-cols-2">
+            {([['By meeting account', totalsBy(rows, (row) => row.account.name)], ['By caterer', totalsBy(rows, (row) => row.catererName)]] as const).map(([title, totals]) => (
+              <section key={title}><h2 className="mb-2 font-bold">{title}</h2><Pairs pairs={totals.map(([name, paise]) => [name, formatINR(paise), false])} /></section>
+            ))}
+          </Card>
+          <Table
+            rows={rows} rowKey={(row) => row.id} onOpen={(row) => drill({ employeeId: String(row.account.id) })} openLabel={(row) => `Transactions of ${row.account.name}`}
+            columns={[
+              { head: 'Meeting account', cell: (row) => <Person person={row.account} /> },
+              { head: 'Date', cell: (row) => showDate(row.date) },
+              { head: 'Meeting', cell: (row) => <>{row.meetingName ?? 'Not given (7 PM debit)'}{row.cancelled && <span className="block text-sm text-due">Cancelled</span>}</> },
+              { head: 'Items', cell: (row) => <>{row.items}<span className="block text-sm text-muted">{[row.catererName, row.deliverTo].filter(Boolean).join(', ')}</span></> },
+              { head: 'Amount', money: true, strong: true, cell: (row) => formatINR(row.amountPaise), total: add(rows, (row) => row.amountPaise) },
+            ]}
+          />
         </div>
       ))}
     </Loaded>
@@ -140,6 +170,7 @@ export function UsageTable({ query, drill }: { query: string; drill: Drill }) {
             { head: 'Credited', money: true, cell: (row) => formatINR(row.creditedPaise), total: add(rows, (row) => row.creditedPaise) },
             { head: 'Food used', money: true, cell: (row) => formatINR(row.foodUsedPaise), total: add(rows, (row) => row.foodUsedPaise) },
             { head: 'Tea used', money: true, cell: (row) => formatINR(row.teaUsedPaise), total: add(rows, (row) => row.teaUsedPaise) },
+            { head: 'Payable by MMRC', money: true, strong: true, cell: (row) => formatINR(row.foodUsedPaise + row.teaUsedPaise), total: add(rows, (row) => row.foodUsedPaise + row.teaUsedPaise) },
             { head: 'Lapsed', money: true, cell: (row) => formatINR(row.lapsedPaise), total: add(rows, (row) => row.lapsedPaise) },
             { head: 'Outstanding added', money: true, cell: (row) => formatINR(row.outstandingAddedPaise), total: add(rows, (row) => row.outstandingAddedPaise) },
           ]}
@@ -216,7 +247,7 @@ export function TransactionsTable({ query, page, onPage }: { query: string; page
               rows={rows} rowKey={(row) => row.id}
               columns={[
                 { head: 'Employee', cell: (row) => <Person person={row.employee} /> },
-                { head: 'Type', cell: (row) => <>{TYPES[row.type].label}{row.items && <span className="block text-sm text-muted">{row.items}</span>}{row.note && <span className="block text-sm text-muted">{row.note}</span>}</> },
+                { head: 'Type', cell: (row) => <>{TYPES[row.type].label}{row.items && <span className="block text-sm text-muted">{row.items}</span>}{row.note && <span className="block text-sm text-muted">{row.note}</span>}{row.isMeeting && <span className="block text-sm font-semibold">{row.meetingName ?? 'Meeting account'}: MMRC pays</span>}</> },
                 { head: 'Recorded', cell: (row) => <>{showDateTime(row.at)}<span className="block text-sm text-muted">No. {row.id}{row.actorName ? `, by ${row.actorName}` : ', automatic'}</span></> },
                 { head: 'Food wallet', money: true, cell: (row) => blank(row.foodPaise), total: formatINR(totals.foodPaise) },
                 { head: 'Tea wallet', money: true, cell: (row) => blank(row.teaPaise), total: formatINR(totals.teaPaise) },

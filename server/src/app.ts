@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from 'express';
 import helmet from 'helmet';
 import type { ApiError } from '@mmrc/shared';
+import { microsoftRoutes } from './auth/microsoftRoutes.ts';
 import { authRoutes, readToken } from './auth/routes.ts';
 import { readSession } from './auth/sessions.ts';
 import type { Deps } from './deps.ts';
@@ -17,10 +18,12 @@ import { orderRoutes } from './orders/orders.ts';
 import { paymentRequestRoutes } from './orders/paymentRequests.ts';
 import { catererRoutes } from './people/caterers.ts';
 import { employeeRoutes } from './people/employees.ts';
+import { pushRoutes } from './push.ts';
 import { reportRoutes } from './reports/routes.ts';
 
 export const routes: Route[] = [
   ...authRoutes,
+  ...microsoftRoutes,
   ...employeeRoutes,
   ...catererRoutes,
   ...allowanceRoutes,
@@ -31,6 +34,7 @@ export const routes: Route[] = [
   ...paymentRequestRoutes,
   ...reportRoutes,
   ...eventRoutes,
+  ...pushRoutes,
   {
     // For MMRC's monitoring and for Docker. It fails when the database can't be reached.
     method: 'get', path: '/health', access: 'public',

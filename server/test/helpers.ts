@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import type { Express } from 'express';
 import pg from 'pg';
 import request from 'supertest';
@@ -20,8 +21,11 @@ export interface TestDb {
   close(): Promise<void>;
 }
 
-/** A migrated database that belongs to one test file only. */
-export async function testDb(): Promise<TestDb> {
+/**
+ * A migrated database that belongs to one test file only. With `before003`, it is first built as it
+ * was before migration 003, so those people go through the upgrade.
+ */
+export async function testDb(before003?: (pool: pg.Pool) => Promise<void>): Promise<TestDb> {
   const name = `mmrc_test_${randomUUID().replaceAll('-', '')}`;
   const admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
@@ -31,6 +35,14 @@ export async function testDb(): Promise<TestDb> {
   const url = new URL(ADMIN_URL);
   url.pathname = `/${name}`;
   const pool = createPool(url.toString());
+  if (before003) {
+    await pool.query(`CREATE TABLE schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`);
+    for (const file of ['001_init.sql', '002_pending_request_reminders.sql']) {
+      await pool.query(await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
+      await pool.query('INSERT INTO schema_migrations (name) VALUES ($1)', [file]);
+    }
+    await before003(pool);
+  }
   await migrate(pool);
 
   return {
@@ -126,8 +138,10 @@ export interface TestApp {
 }
 export type ApiClient = Record<'get' | 'post' | 'put' | 'patch' | 'delete', (path: string, body?: object) => request.Test> & { cookie: string };
 
-export async function testApp(iso = '2027-01-15T06:00:00Z', publicUrl = 'https://cafe.example'): Promise<TestApp> {
-  const db = await testDb();
+export async function testApp(
+  iso = '2027-01-15T06:00:00Z', publicUrl = 'https://cafe.example', before003?: (pool: pg.Pool) => Promise<void>,
+): Promise<TestApp> {
+  const db = await testDb(before003);
   const clock = testClock(iso);
   const sent: TestApp['sent'] = [];
   const mail = { fails: false };
@@ -135,6 +149,7 @@ export async function testApp(iso = '2027-01-15T06:00:00Z', publicUrl = 'https:/
     pool: db.pool,
     clock,
     events: new EventHub(),
+    microsoft: null,
     config: { ...loadConfig({}), publicUrl },
     mailer: {
       async send(message) {

@@ -1,7 +1,8 @@
+import { notify } from '../push.ts';
 import { z } from 'zod';
 import {
-  autoDebitDeadline, formatINR, reasonBody, requestAcceptBody, requestCreateBody, requestModifyBody,
-  type Category, type PaymentResult, type PersonSummary, type RequestStatus, type RequestView,
+  autoDebitDeadline, formatINR, helperNamesBody, reasonBody, requestAcceptBody, requestCreateBody, requestModifyBody,
+  type Category, type HelperNames, type PaymentResult, type PersonSummary, type RequestStatus, type RequestView,
 } from '@mmrc/shared';
 import { withTx, type Db, type Tx } from '../db.ts';
 import type { Deps } from '../deps.ts';
@@ -39,11 +40,12 @@ const listRequests = async (db: Db, owner: 'employee_id' | 'caterer_id', userId:
 async function sameBill(tx: Tx, id: number, body: z.output<typeof requestCreateBody>): Promise<boolean> {
   const { rows } = await tx.query<{ same: boolean }>(
     `SELECT r.employee_id = $2
+            AND r.peon_name IS NOT DISTINCT FROM $5
             AND (SELECT array_agg(i.item_id || ':' || i.original_quantity ORDER BY i.item_id, i.original_quantity) FROM payment_request_items i WHERE i.request_id = r.id)
               = (SELECT array_agg(d.item_id || ':' || b.quantity ORDER BY d.item_id, b.quantity)
                    FROM unnest($3::bigint[], $4::int[]) AS b (id, quantity) JOIN daily_menu_items d ON d.id = b.id) AS same
        FROM payment_requests r WHERE r.id = $1`,
-    [id, body.employeeId, body.items.map((item) => item.menuItemId), body.items.map((item) => item.quantity)]);
+    [id, body.employeeId, body.items.map((item) => item.menuItemId), body.items.map((item) => item.quantity), body.peonName]);
   return rows[0]?.same === true;
 }
 
@@ -51,7 +53,6 @@ interface OpenRequest {
   id: number;
   caterer_id: number;
   employee_id: number;
-  peon_name: string | null;
   status: RequestStatus;
   due_at: Date;
   created_at: Date;
@@ -92,8 +93,8 @@ async function settleOne(deps: Deps, id: number, employeeId: number): Promise<vo
   const now = deps.clock.now();
   const settled = await withTx(deps.pool, async (tx) => {
     const account = await lockAccount(tx, employeeId, now);
-    const { rows } = await tx.query<OpenRequest>(
-      `SELECT id, caterer_id, employee_id, peon_name, status, due_at, created_at FROM payment_requests WHERE id = $1 FOR UPDATE`, [id]);
+    const { rows } = await tx.query<OpenRequest & { peon_name: string | null }>(
+      `SELECT id, caterer_id, employee_id, status, due_at, created_at, peon_name FROM payment_requests WHERE id = $1 FOR UPDATE`, [id]);
     const request = rows[0]!;
     if (request.status !== 'pending') return null; // answered while we waited for the lock
     const lines = await currentLines(tx, id);
@@ -110,18 +111,20 @@ async function settleOne(deps: Deps, id: number, employeeId: number): Promise<vo
     if (email) {
       const total = formatINR(lines.reduce((sum, line) => sum + line.unitPricePaise * line.quantity, 0));
       const day = dayText.format(request.created_at);
-      const collectedBy = request.peon_name ? ` (ordered/collected by ${request.peon_name})` : '';
       const body = [
         `Dear ${name},`,
         '',
-        `${caterer} sent you a request on ${day} at ${timeText.format(request.created_at)}${collectedBy}. It was not answered by 7:00 PM, so it has been debited automatically.`,
+        `${caterer} sent you a request on ${day} at ${timeText.format(request.created_at)}. It was not answered by 7:00 PM, so it has been debited automatically.`,
+        `Peon name: ${request.peon_name ?? 'Not recorded'}`,
         '',
         ...lines.map((line) => `  ${line.name} × ${line.quantity}: ${formatINR(line.unitPricePaise * line.quantity)}`),
         `  Total: ${total}`,
         '',
-        `  From your Food wallet: ${formatINR(split.wallet.food)}`,
-        `  From your Tea wallet: ${formatINR(split.wallet.tea)}`,
-        ...(split.outstandingTotal > 0 ? [`  Added to your outstanding, to be paid to ${caterer}: ${formatINR(split.outstandingTotal)}`] : []),
+        ...(account.isMeeting ? ['  This is a meeting account: MMRC pays for it.'] : [
+          `  From your Food wallet: ${formatINR(split.wallet.food)}`,
+          `  From your Tea wallet: ${formatINR(split.wallet.tea)}`,
+          ...(split.outstandingTotal > 0 ? [`  Added to your outstanding, to be paid to ${caterer}: ${formatINR(split.outstandingTotal)}`] : []),
+        ]),
         '',
         `See your history: ${deps.config.publicUrl}/history`,
         '',
@@ -133,7 +136,10 @@ async function settleOne(deps: Deps, id: number, employeeId: number): Promise<vo
     }
     return request;
   });
-  if (settled) announce(deps, settled, true);
+  if (settled) {
+    announce(deps, settled, true);
+    notify(deps, employeeId, 'Request debited', 'An unanswered request was debited automatically.', '/history');
+  }
 }
 
 /** Debits every request that is still pending after its 7 PM deadline. Safe to run at any time, any number of times. */
@@ -157,11 +163,33 @@ function answer(action: string, run: (ctx: Ctx, tx: Tx, request: OpenRequest) =>
         return open;
       });
       announce(deps, request, false);
+      notify(deps, request.caterer_id, action === 'decline' ? 'Request declined' : 'Request changed', 'An employee answered your request.', '/caterer');
     },
   };
 }
 
+const helperNames = async (db: Db, employeeId: number): Promise<HelperNames> => {
+  const { rows } = await db.query<HelperNames>(
+    `SELECT e.helper_names AS names FROM employees e JOIN users u ON u.id = e.user_id AND u.is_active WHERE e.user_id = $1`, [employeeId]);
+  return { names: rows[0]?.names ?? [] };
+};
+
 export const paymentRequestRoutes: Route[] = [
+  {
+    method: 'get', path: '/employee/helpers', access: 'employee',
+    run: ({ deps, user }) => helperNames(deps.pool, user.id),
+  },
+  {
+    method: 'post', path: '/employee/helpers', access: 'employee',
+    async run(ctx) {
+      const { names } = readBody(ctx, helperNamesBody);
+      await ctx.deps.pool.query(`UPDATE employees SET helper_names = $2 WHERE user_id = $1`, [ctx.user.id, names]);
+    },
+  },
+  {
+    method: 'get', path: '/caterer/employees/:id/helpers', access: 'caterer',
+    run: (ctx) => helperNames(ctx.deps.pool, readId(ctx)),
+  },
   {
     method: 'get', path: '/caterer/employees', access: 'caterer',
     async run(ctx): Promise<PersonSummary[]> {
@@ -185,7 +213,7 @@ export const paymentRequestRoutes: Route[] = [
         const alreadySent = async () => {
           const { rows } = await tx.query<{ id: number }>(`SELECT id FROM payment_requests WHERE caterer_id = $1 AND client_key = $2`, [user.id, body.clientKey]);
           if (rows[0] && !(await sameBill(tx, rows[0].id, body))) {
-            throw conflict('KEY_REUSED', 'Your earlier tap did send a request, with the items chosen then. Find it under Sent requests. If it is wrong, withdraw it and start again.');
+            throw conflict('KEY_REUSED', 'Your earlier tap did send a request, with the items and peon name entered then. Find it under Sent requests. If it is wrong, withdraw it and start again.');
           }
           return rows[0]?.id;
         };
@@ -195,8 +223,8 @@ export const paymentRequestRoutes: Route[] = [
         if (!person.rowCount) throw notFound('Employee');
         const lines = await priceLines(tx, user.id, body.items, now);
         const { rows } = await tx.query<{ id: number }>(
-          `INSERT INTO payment_requests (caterer_id, employee_id, peon_name, due_at, client_key, created_at) VALUES ($1, $2, $3, $4, $5, $6)
-           ON CONFLICT (caterer_id, client_key) DO NOTHING RETURNING id`, [user.id, body.employeeId, body.peonName, autoDebitDeadline(now), body.clientKey, now]);
+          `INSERT INTO payment_requests (caterer_id, employee_id, due_at, client_key, created_at, peon_name) VALUES ($1, $2, $3, $4, $5, $6)
+           ON CONFLICT (caterer_id, client_key) DO NOTHING RETURNING id`, [user.id, body.employeeId, autoDebitDeadline(now), body.clientKey, now, body.peonName]);
         if (!rows[0]) return (await alreadySent())!; // a double tap arrived first
         for (const line of lines) {
           await tx.query(
@@ -206,6 +234,7 @@ export const paymentRequestRoutes: Route[] = [
         return rows[0].id;
       });
       announce(deps, { caterer_id: user.id, employee_id: body.employeeId }, false);
+      notify(deps, body.employeeId, 'New food request', 'Please accept, decline or change it before 7:00 PM.', '/notifications');
       return { id };
     },
   },
@@ -239,13 +268,14 @@ export const paymentRequestRoutes: Route[] = [
           throw conflict('TOTAL_CHANGED', 'The amount of this request has changed. Please check it again. Nothing was charged.');
         }
         const paid = await createPaidOrder(tx, account, {
-          type: 'request', source: 'request', catererId: open.caterer_id, actorId: user.id, amounts, lines,
+          type: 'request', source: 'request', catererId: open.caterer_id, actorId: user.id, amounts, lines, meetingName: body.meetingName,
           agreedOutstandingPaise: body.agreedOutstandingPaise, now,
         });
         await close(tx, open.id, 'accepted', now, paid.orderId);
         return { request: open, receipt: await readReceipt(tx, paid.transactionId) };
       });
       announce(deps, request, true);
+      notify(deps, request.caterer_id, 'Request accepted', 'An employee accepted your request.', '/caterer');
       return receipt;
     },
   },

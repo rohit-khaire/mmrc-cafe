@@ -3,7 +3,7 @@ import { catererCreateBody, catererUpdateBody, type CatererRow, type Page } from
 import { withTx, type Db } from '../db.ts';
 import { notFound } from '../errors.ts';
 import { readBody, readId, readQuery, type Route } from '../http.ts';
-import { audit, explainDuplicates, insertUser, likePattern, listQuery, PAGE_SIZE, setActive, updateUser } from './common.ts';
+import { audit, explainDuplicates, insertUser, likePattern, listQuery, PAGE_SIZE, refuseUsedEmail, setActive, updateUser } from './common.ts';
 
 const SELECT = `
   SELECT u.id, c.business_name AS "businessName", c.contact_person AS "contactPerson", c.phone, c.email,
@@ -35,7 +35,8 @@ export const catererRoutes: Route[] = [
     run(ctx) {
       const body = readBody(ctx, catererCreateBody);
       return explainDuplicates(withTx(ctx.deps.pool, async (tx) => {
-        const id = await insertUser(tx, 'caterer', body.username, body.password, ctx.now);
+        const id = await insertUser(tx, 'caterer', body.username, body.password, body.email, ctx.now);
+        await refuseUsedEmail(tx, body.email, id);
         await tx.query(
           `INSERT INTO caterers (user_id, business_name, contact_person, phone, email, qr_token) VALUES ($1, $2, $3, $4, $5, $6)`,
           [id, body.businessName, body.contactPerson, body.phone, body.email, randomBytes(12).toString('base64url')],
@@ -53,7 +54,8 @@ export const catererRoutes: Route[] = [
       const body = readBody(ctx, catererUpdateBody);
       const saved = await explainDuplicates(withTx(ctx.deps.pool, async (tx) => {
         const before = await readCaterer(tx, id);
-        await updateUser(tx, id, 'caterer', body.username, body.password);
+        await updateUser(tx, id, 'caterer', body.username, body.password, body.email);
+        await refuseUsedEmail(tx, body.email, id);
         await tx.query(`UPDATE caterers SET business_name = $2, contact_person = $3, phone = $4, email = $5 WHERE user_id = $1`, [
           id, body.businessName, body.contactPerson, body.phone, body.email,
         ]);

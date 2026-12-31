@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { formatINR, splitPayment, type Amounts, type PaymentResult, type Wallet } from '@mmrc/shared';
 import { api, ApiFailure, post } from '../api.ts';
-import { Checkbox } from '../ui/controls.tsx';
+import { Checkbox, Field } from '../ui/controls.tsx';
 import { useAction } from '../ui/dialog.tsx';
 import { Notice } from '../ui/display.tsx';
 import { useToast } from '../ui/toast.tsx';
@@ -18,6 +18,9 @@ export function WalletChips() {
   const { data } = useWallet();
   if (!data) return null;
   const chip = 'flex flex-col rounded-xl px-2.5 py-1 leading-tight sm:px-3.5';
+  if (data.isMeeting) {
+    return <p className={`${chip} border border-line bg-white text-sm font-bold`}><span className="text-[11px] font-semibold sm:text-xs">Meeting account</span>MMRC pays</p>;
+  }
   // A Sodexo employee has no Food wallet, but keeps seeing it while money from before the change remains.
   const showFood = !data.isSodexo || data.foodPaise > 0;
   return (
@@ -35,13 +38,22 @@ export function WalletChips() {
 }
 
 /** Shows where the money will come from, and asks for agreement when part of it becomes outstanding. */
-export function PayBreakdown({ wallet, amounts, agreed, onAgree }: {
+export function PayBreakdown({ wallet, amounts, agreed, onAgree, meetingName, onMeetingName }: {
   wallet: Wallet; amounts: Amounts; agreed: number; onAgree(outstandingPaise: number): void;
+  meetingName: string; onMeetingName(name: string): void;
 }) {
   const split = splitPayment({ food: wallet.foodPaise, tea: wallet.teaPaise }, amounts);
   const owed = split.outstandingTotal;
   const rows = (['food', 'tea'] as const).filter((category) => amounts[category] > 0);
   if (rows.length === 0) return null;
+  if (wallet.isMeeting) {
+    return (
+      <div className="space-y-2">
+        <Field label="Meeting name" placeholder="For example: Monthly review with MD" maxLength={120} required value={meetingName} onChange={(e) => onMeetingName(e.target.value)} />
+        <p className="text-sm text-muted">MMRC pays for this. You don't pay the caterer.</p>
+      </div>
+    );
+  }
   return (
     <div className="space-y-3">
       <dl className="divide-y divide-line rounded-xl border border-line">
@@ -70,8 +82,11 @@ export function PayBreakdown({ wallet, amounts, agreed, onAgree }: {
   );
 }
 
-export const owedFor = (wallet: Wallet, amounts: Amounts) =>
-  splitPayment({ food: wallet.foodPaise, tea: wallet.teaPaise }, amounts).outstandingTotal;
+/** Staff must agree to what they will owe. A meeting account must say which meeting it is. */
+export const readyToPay = (wallet: Wallet, amounts: Amounts, agreed: number, meetingName: string) =>
+  wallet.isMeeting
+    ? meetingName.trim() !== ''
+    : agreed >= splitPayment({ food: wallet.foodPaise, tea: wallet.teaPaise }, amounts).outstandingTotal;
 
 const findReceipt = (key: string) => api<PaymentResult>(`/employee/receipts/${key}`).catch((failure: unknown) => {
   if (failure instanceof ApiFailure && failure.status === 404) return null;
@@ -103,6 +118,7 @@ export function usePayment() {
   const { busy, error, setError, run } = useAction();
   const [key, setKey] = useState(newKey);
   const [agreed, setAgreed] = useState(0);
+  const [meetingName, setMeetingName] = useState('');
 
   /** An earlier payment with no reply is cleared up first, so that no one pays twice for the same food. */
   async function settleEarlier(): Promise<void> {
@@ -126,7 +142,7 @@ export function usePayment() {
       await settleEarlier();
       pending.save({ key, at: Date.now(), catererId: cartOf });
       try {
-        const paid = await post<PaymentResult>(path, { ...body, clientKey: key, agreedOutstandingPaise: agreed });
+        const paid = await post<PaymentResult>(path, { ...body, meetingName: meetingName.trim() || undefined, clientKey: key, agreedOutstandingPaise: agreed });
         const unreported = pending.clear(key);
         if (left.current) {
           if (unreported) announce(paid, cartOf);
@@ -135,6 +151,7 @@ export function usePayment() {
         receipt = paid;
         setKey(newKey());
         setAgreed(0);
+        setMeetingName('');
       } catch (failure) {
         if (failure instanceof ApiFailure && afterFailure(failure.status) === 'start-again') {
           pending.clear(key);
@@ -155,7 +172,7 @@ export function usePayment() {
       {unsure && <p className="mt-1">We could not confirm this payment. It is safe to tap Pay again: you will not be charged twice.</p>}
     </Notice>
   );
-  return { busy, message, clearError: () => setError(null), agreed, setAgreed, pay };
+  return { busy, message, clearError: () => setError(null), agreed, setAgreed, meetingName, setMeetingName, pay };
 }
 
 /** After a reload or a change of page, finds out what happened to a payment whose result never arrived. */

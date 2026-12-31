@@ -16,9 +16,9 @@ let payPath: string;
 test.beforeAll(async ({ cafe, browser }) => {
   const { rows } = await cafe.db.pool.query(`SELECT id FROM users WHERE username = 'admin'`);
   const admin = await cafe.as(rows[0].id);
-  await admin.post('/admin/employees', { name: 'Asha Patil', designation: 'Manager', department: 'Finance', email: 'asha@example.com', username: 'asha', password: 'asha-pass-1', isSodexo: false });
-  await admin.post('/admin/employees', { name: 'Ravi Kumar Venkatasubramanian Iyer', designation: 'Deputy General Manager', department: 'Systems/O&M', email: 'ravi@example.com', username: 'ravi', password: 'ravi-pass-1', isSodexo: true });
-  const vendor = await admin.post('/admin/caterers', { businessName: 'Metro Foods', email: 'metro@example.com', username: 'metrofoods', password: 'metro-pass-1' });
+  await admin.post('/admin/employees', { name: 'Asha Patil', employeeCode: 'M-101', designation: 'Manager', department: 'Finance', email: 'asha@example.com', username: 'asha', password: 'asha-pass-1', isSodexo: false });
+  await admin.post('/admin/employees', { name: 'Ravi Kumar Venkatasubramanian Iyer', employeeCode: 'M-102', designation: 'Deputy General Manager', department: 'Systems/O&M', email: 'ravi@example.com', username: 'ravi', password: 'ravi-pass-1', isSodexo: true });
+  const vendor = await admin.post('/admin/caterers', { businessName: 'Metro Foods', email: 'accounts@metrofoods.example', username: 'metrofoods', password: 'metro-pass-1' });
   await openCafe(cafe, vendor.body.id, [
     { name: 'Poha', category: 'food', price: 2500 }, { name: 'Veg Thali', category: 'food', price: 12_000, meal: 'lunch' }, { name: 'Masala Tea', category: 'tea', price: 1000 },
   ]);
@@ -201,8 +201,8 @@ test('a request to an employee can be changed, accepted, declined and withdrawn'
     await caterer.getByLabel('Who is this for?').fill('asha');
     await caterer.getByRole('button', { name: /Asha Patil/ }).click();
     for (let i = 0; i < teas; i += 1) await caterer.getByRole('button', { name: 'One more Masala Tea' }).click();
-    await caterer.getByLabel('Peon name (who collected)').fill('Ramesh');
     if (teas === 3) await cafe.look(caterer, 'caterer-send-request');
+    await caterer.getByLabel('Peon name').fill('Raju');
     await caterer.getByRole('button', { name: `Send request for ₹${teas * 10}` }).click();
     await expect(caterer.getByText('Request sent to Asha Patil')).toBeVisible();
   };

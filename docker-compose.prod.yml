@@ -37,6 +37,9 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-1}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      MS_TENANT_ID: ${MS_TENANT_ID:-}
+      MS_CLIENT_ID: ${MS_CLIENT_ID:-}
+      MS_CLIENT_SECRET: ${MS_CLIENT_SECRET:-}
     ports:
       - "${APP_ADDRESS:-127.0.0.1:4000}:4000"
     depends_on:

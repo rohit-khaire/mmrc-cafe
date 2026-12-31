@@ -11,9 +11,10 @@ export function Dialog({ title, onClose, children }: { title: string; onClose():
   useEffect(() => {
     const dialog = ref.current!;
     if (!dialog.open) dialog.showModal(); // keeps the keyboard focus inside and closes on Esc
+    const before = document.body.style.overflow; // another window may already be open underneath
     document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = '';
+      document.body.style.overflow = before;
       dialog.close();
     };
   }, []);
