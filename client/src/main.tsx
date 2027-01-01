@@ -4,8 +4,11 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { ApiFailure } from './api.ts';
 import { App } from './app.tsx';
+import { registerServiceWorker } from './pwa.ts';
 import { ToastProvider } from './ui/toast.tsx';
 import './index.css';
+
+registerServiceWorker();
 
 const client = new QueryClient({
   defaultOptions: {

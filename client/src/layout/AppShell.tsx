@@ -38,7 +38,7 @@ export function AppShell({ nav, header, wrapNavLabels }: { wrapNavLabels?: boole
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#page" className="sr-only z-50 rounded-lg bg-white px-4 py-2 font-semibold focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Skip to content</a>
-      <header className="no-print sticky top-0 z-30 border-b border-line bg-white">
+      <header className="no-print sticky top-0 z-30 border-b border-line bg-white pt-[env(safe-area-inset-top)]">
         <div className="flex h-16 items-center gap-2 px-3 lg:px-6">
           <NavLink to={nav[0]!.to} className="flex shrink-0 items-center gap-2.5 rounded-lg" aria-label="MMRC Café home">
             <img src="/logo.png" alt="" className="size-10 lg:size-11" />

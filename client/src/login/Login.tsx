@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, EyeOff, RefreshCw } from 'lucide-react';
+import { Download, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import type { Role, SessionUser } from '@mmrc/shared';
 import { api, post } from '../api.ts';
 import { HOME, useMe } from '../auth.tsx';
+import { useInstallPrompt } from '../pwa.ts';
 import { safeReturnPath } from '../returnPath.ts';
 import { Button, Choice, Field } from '../ui/controls.tsx';
 import { Notice } from '../ui/display.tsx';
@@ -39,6 +40,7 @@ const MicrosoftIcon = () => (
 
 export function Login() {
   const me = useMe();
+  const pwa = useInstallPrompt();
   const client = useQueryClient();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -138,6 +140,11 @@ export function Login() {
           </div>
           {error && <Notice tone="due">{error.message}</Notice>}
           <Button type="submit" busy={busy} wide className="min-h-12 text-base">Log In</Button>
+          {pwa.canPrompt && (
+            <Button kind="plain" wide onClick={() => void pwa.install()}>
+              <Download className="size-4" aria-hidden /> Install MMRC Café App
+            </Button>
+          )}
           <p className="text-center text-sm text-muted">Forgot your password? Ask HR to reset it.</p>
         </form>
       </main>
