@@ -9,6 +9,7 @@ import { Notifications } from './employee/Notifications.tsx';
 import { Orders } from './employee/Orders.tsx';
 import { Pay } from './employee/Pay.tsx';
 import { Login } from './login/Login.tsx';
+import { PwaStatus } from './layout/PwaStatus.tsx';
 import { Loading } from './ui/display.tsx';
 
 // Each role downloads only its own part. Phones get the scanner only when it is opened.
@@ -34,6 +35,7 @@ export function App() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <PwaStatus />
     </Suspense>
   );
 }

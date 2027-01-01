@@ -82,6 +82,7 @@ export function createApp(deps: Deps): Express {
         'img-src': ["'self'", 'data:', 'blob:'],
         'font-src': ["'self'"],
         'style-src': ["'self'", "'unsafe-inline'"],
+        'manifest-src': ["'self'"],
         'worker-src': ["'self'", 'blob:'],
         'media-src': ["'self'", 'blob:'],
         'upgrade-insecure-requests': https ? [] : null,
@@ -126,7 +127,20 @@ export function createApp(deps: Deps): Express {
 
   if (existsSync(`${SITE}index.html`)) {
     app.use('/assets', express.static(`${SITE}assets`, { immutable: true, maxAge: '1y', fallthrough: false }));
-    app.use(express.static(SITE, { index: false }));
+    app.use(express.static(SITE, {
+      index: false,
+      setHeaders(res, filePath) {
+        if (filePath.endsWith('sw.js')) {
+          res.set('Cache-Control', 'no-cache');
+          res.set('Service-Worker-Allowed', '/');
+        } else if (filePath.endsWith('.webmanifest')) {
+          res.set('Content-Type', 'application/manifest+json; charset=utf-8');
+          res.set('Cache-Control', 'no-cache');
+        } else if (filePath.endsWith('offline.html')) {
+          res.set('Cache-Control', 'no-cache');
+        }
+      },
+    }));
     // Page addresses such as /orders are handled in the browser.
     app.get('/{*page}', (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(`${SITE}index.html`));
   }
