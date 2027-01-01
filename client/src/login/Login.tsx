@@ -10,7 +10,8 @@ import { safeReturnPath } from '../returnPath.ts';
 import { Button, Choice, Field } from '../ui/controls.tsx';
 import { Notice } from '../ui/display.tsx';
 import { useAction } from '../ui/dialog.tsx';
-import { DayLine } from './DayLine.tsx';
+import { DayLine, DayStrip } from './DayLine.tsx';
+import './login.css';
 
 const ROLES = [
   { id: 'employee', label: 'Employee' },
@@ -88,11 +89,14 @@ export function Login() {
   return (
     <div className="flex min-h-dvh flex-col lg:flex-row">
       <DayLine />
-      <main className="flex flex-1 items-start justify-center px-4 py-8 sm:items-center">
-        <form onSubmit={submit} className="w-full max-w-sm space-y-5">
-          <div className="flex items-center gap-3 lg:hidden">
-            <img src="/logo.png" alt="MMRC" className="size-16" />
-            <p className="text-2xl font-extrabold tracking-tight">MMRC Café</p>
+      <main className="login-stage flex flex-1 items-start justify-center px-4 py-8 sm:items-center">
+        <form onSubmit={submit} className="login-card w-full max-w-sm space-y-5 sm:max-w-md">
+          <div className="metro-mobile space-y-2 rounded-2xl p-3 text-white lg:hidden">
+            <div className="flex items-center gap-3">
+              <img src="/logo.png" alt="MMRC" className="size-12 rounded-xl bg-white p-1" />
+              <p className="text-2xl font-extrabold tracking-tight">MMRC Café</p>
+            </div>
+            <DayStrip />
           </div>
           <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">Log In</h1>
           <Choice label="Log In as" options={ROLES} value={role} onChange={(id) => setRole(id)} />

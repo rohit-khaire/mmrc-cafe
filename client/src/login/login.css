@@ -1,0 +1,123 @@
+/* Styles for the login page only. Every selector starts with .metro- or .login-, so the rest of the app is untouched. */
+
+.metro-panel,
+.metro-mobile {
+  background: linear-gradient(168deg, #262e52 0%, #1a1f36 42%, #10142a 100%);
+}
+
+/* ---- the line ---- */
+.metro-tint { transition: stop-color 0.8s; }
+.metro-travelled { transition: opacity 0.45s; }
+.metro-travelled[data-off] { opacity: 0; }
+
+.metro-ring {
+  fill: #1a1f36;
+  stroke: #fff;
+  stroke-opacity: 0.6;
+  transition: fill 0.4s, stroke-opacity 0.4s;
+}
+.metro-stop text { opacity: 0.66; transition: opacity 0.4s; }
+.metro-stop[data-lit] .metro-ring { fill: var(--stop); stroke-opacity: 1; }
+.metro-stop[data-lit] text { opacity: 1; }
+.metro-halo { opacity: 0; transition: opacity 0.6s; }
+.metro-stop[data-here] .metro-halo { opacity: 1; }
+
+.metro-ripple { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.metro-stop[data-lit] .metro-ripple { animation: metro-ripple 1.1s ease-out; }
+@keyframes metro-ripple {
+  from { opacity: 0.95; transform: scale(0.9); }
+  to { opacity: 0; transform: scale(2.6); }
+}
+
+/* The station the train is at, or heading for, makes room for a word about it. */
+.metro-name { transition: transform 0.45s; }
+.metro-name[data-noted] { transform: translateY(-8px); }
+.metro-note { animation: metro-note 0.45s ease-out; }
+@keyframes metro-note {
+  from { opacity: 0; transform: translateY(5px); }
+}
+
+/* ---- the train ---- */
+.metro-train .metro-doors { opacity: 0; transition: opacity 0.35s; }
+.metro-train[data-waiting] .metro-doors { opacity: 1; }
+/* Headlights are dipped while the train stands. */
+.metro-train .metro-beam { transition: opacity 0.35s; }
+.metro-train[data-waiting] .metro-beam { opacity: 0.15; }
+.metro-fan {
+  transform-origin: 0 0;
+  animation: metro-fan-spin 1.8s linear infinite;
+}
+@keyframes metro-fan-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---- the last stop ---- */
+.metro-chai { opacity: 0; transform: translateY(6px); transition: opacity 0.5s, transform 0.5s; }
+.metro-chai[data-lit] { opacity: 1; transform: none; }
+.metro-steam { opacity: 0; animation: metro-steam 2s ease-in-out infinite; }
+.metro-steam + .metro-steam { animation-delay: 0.9s; }
+@keyframes metro-steam {
+  0% { opacity: 0; transform: translateY(5px); }
+  45% { opacity: 0.8; }
+  100% { opacity: 0; transform: translateY(-7px); }
+}
+
+/* ---- the form ---- */
+@media (min-width: 640px) {
+  .login-card {
+    position: relative;
+    padding: 2.25rem 2rem 1.75rem;
+    border: 1px solid rgb(26 31 54 / 0.07);
+    border-radius: 1.75rem;
+    background: #fff;
+    box-shadow: 0 1px 2px rgb(26 31 54 / 0.05), 0 16px 36px -18px rgb(26 31 54 / 0.18), 0 40px 80px -36px rgb(4 113 127 / 0.28);
+  }
+  /* The four stops again, as a strip along the top of the card. */
+  .login-card::before {
+    content: '';
+    position: absolute;
+    inset: -1px 2.25rem auto;
+    height: 4px;
+    border-radius: 0 0 4px 4px;
+    background: linear-gradient(90deg, #7ac043 0 25%, #f58220 0 50%, #7b52a0 0 75%, #1c9ad6 0);
+  }
+}
+/* On short laptop screens the card closes up, so that it adds no scrolling. */
+@media (min-width: 640px) and (max-height: 820px) {
+  .login-stage { padding-block: 0.75rem; }
+  .login-card { padding: 1.5rem 2rem 1rem; }
+  .login-card > :not(:last-child) { margin-block-end: 0.8rem; }
+}
+
+.login-card input:not([type='radio']) {
+  background-color: #f7fafb;
+  transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+.login-card input:not([type='radio']):hover { background-color: #fff; }
+.login-card input:not([type='radio']):focus {
+  background-color: #fff;
+  box-shadow: 0 0 0 5px rgb(5 157 178 / 0.14);
+}
+
+.login-card button[type='submit'] {
+  position: relative;
+  overflow: hidden;
+  background-image: linear-gradient(180deg, #057b8a, #035f6b);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 12px 24px -12px rgb(4 113 127 / 0.85);
+  transition: transform 0.18s, box-shadow 0.18s, opacity 0.18s;
+}
+.login-card button[type='submit']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 36%, rgb(255 255 255 / 0.24) 50%, transparent 64%);
+  transform: translateX(-100%);
+}
+.login-card button[type='submit']:hover:not(:disabled) { transform: translateY(-1px); }
+.login-card button[type='submit']:hover:not(:disabled)::after { transform: translateX(100%); transition: transform 0.65s; }
+.login-card button[type='submit']:active:not(:disabled) { transform: translateY(0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .metro-steam { animation: none !important; opacity: 0.7; }
+  .metro-ripple { animation: none !important; }
+}
