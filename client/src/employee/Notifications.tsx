@@ -22,7 +22,7 @@ export function Notifications() {
   const requests = useRequests();
   return (
     <div className="mx-auto max-w-2xl">
-      <PageTitle title="Notifications" note="Food and tea given to someone you sent to the café" />
+      <PageTitle title="Notifications" note="Food and tea requests from caterers and colleagues" />
       <Loaded query={requests}>
         {(data) => {
           const waiting = data.filter((request) => request.status === 'pending');
@@ -42,7 +42,7 @@ export function Notifications() {
                           <Badge tone={result.tone}>{result.text}</Badge>
                           <p className="mt-1.5">{request.items.filter((item) => item.quantity > 0).map((item) => `${item.name} × ${item.quantity}`).join(', ')}</p>
                           <p className="text-sm text-muted">
-                            {request.catererName} · {showWhen(request.createdAt)}
+                            {request.requestedByName && request.requestedByName + ' via '}{request.catererName} · {showWhen(request.createdAt)}
                             {request.peonName && ` · Collected by ${request.peonName}`}
                           </p>
                           {request.declineReason && <p className="text-sm text-muted">Your reason: {request.declineReason}</p>}
@@ -82,7 +82,7 @@ function OpenRequest({ request }: { request: RequestView }) {
     <Card className="border-teal/50! p-5">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
-          <p className="text-lg font-bold">{request.catererName} asks for {formatINR(total)}</p>
+          <p className="text-lg font-bold">{request.requestedByName && request.requestedByName + ' via '}{request.catererName} asks for {formatINR(total)}</p>
           <p className="text-sm text-muted">{showWhen(request.createdAt)}</p>
           {request.peonName && <p className="mt-1 text-sm">Ordered/collected by: <b>{request.peonName}</b></p>}
         </div>
@@ -114,7 +114,7 @@ function OpenRequest({ request }: { request: RequestView }) {
       {open === 'decline' && (
         <ReasonDialog
           title="Decline this request?" action="Decline" placeholder="For example: I did not order this"
-          note={<>Nothing will be debited. {request.catererName} sees your reason, and you settle it with them in person.</>}
+          note={<>Nothing will be debited. {request.requestedByName ? 'The sender and caterer see' : request.catererName + ' sees'} your reason, and you settle it with them in person.</>}
           onSubmit={async (reason) => { await post(`/employee/requests/${request.id}/decline`, { reason }); refresh(); }} onClose={() => setOpen(null)}
         />
       )}

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { runBalanceCheck } from '../src/money/balanceCheck.ts';
@@ -264,4 +265,58 @@ test('caterer can send current positive balances by email on demand', async () =
   expect(t.sent[0]).toMatchObject({ to: 'asha@example.com' });
   expect(t.sent[0]!.text).toContain('₹60');
   expect(t.sent[0]!.subject).toContain('outstanding balance');
+});
+
+test('employee requests identify the sender and auto-accept once against the recipient', async () => {
+  const senderId = await makeEmployee(t.db.pool, { name: 'Ravi' });
+  const sender = await t.as(senderId);
+  const path = '/employee/sent-requests';
+  expect((await sender.get('/employee/colleagues')).body.map((e: { id: number }) => e.id)).toEqual([ashaId]);
+  await sender.post(path, bill({ catererId, employeeId: senderId })).expect(409);
+  const body = bill({ catererId });
+  const { id } = (await sender.post(path, body).expect(200)).body;
+  expect((await sender.post(path, body)).body.id).toBe(id);
+  expect(await mine()).toMatchObject({ id, requestedByName: 'Ravi', status: 'pending' });
+  expect((await asha.get(path)).body).toEqual([]);
+  await asha.post(path + '/' + id + '/withdraw').expect(404);
+  expect(await wallet()).toEqual(untouched);
+  t.clock.set('2027-01-15T13:30:00Z');
+  await settleDueRequests(t.deps);
+  await settleDueRequests(t.deps);
+  expect(await wallet()).toEqual({ food: 95000, tea: 59000, outstanding: 0 });
+  expect((await sender.get(path)).body[0].status).toBe('auto_debited');
+  await sender.get('/employee/wallet');
+  expect(await balances(t.db.pool, senderId)).toEqual(untouched);
+});
+
+test('January correction preserves spending, covers excess, and leaves February intact', async () => {
+  const db = t.db.pool;
+  await db.query("INSERT INTO allowance_settings (effective_month,food_paise,tea_paise) VALUES ('2027-01-01',500000,50000),('2027-02-01',100000,60000)");
+  const teaOnly = await makeEmployee(db, { sodexo: true });
+  const normal = await makeEmployee(db);
+  for (const id of [teaOnly, normal]) await (await t.as(id)).get('/employee/wallet').expect(200);
+  const items = [{ menuItemId: menu.Poha, quantity: 48 }, { menuItemId: menu.Tea, quantity: 1 }];
+  const request = await caterer.post('/caterer/requests', bill({ items })).expect(200);
+  await accept(request.body.id, 121000).expect(200);
+  const sql = await readFile(new URL('../migrations/011_january_2027.sql', import.meta.url), 'utf8');
+  for (let i = 0; i < 2; i++) await db.query(sql.replace("(now() AT TIME ZONE 'Asia/Kolkata')::date", "DATE '2027-01-15'"));
+  expect(await wallet()).toEqual({ food: 0, tea: 59000, outstanding: 0 });
+  expect(await balances(db, normal)).toEqual(untouched);
+  expect(await balances(db, teaOnly)).toEqual({ food: 0, tea: 60000, outstanding: 0 });
+  expect((await db.query('SELECT food_paise, tea_paise FROM allowance_settings')).rows)
+    .toEqual(Array(2).fill({ food_paise: 100000, tea_paise: 60000 }));
+});
+
+test('coworkers can withdraw their own pending bill or have the recipient accept it', async () => {
+  const sender = await t.as(await makeEmployee(t.db.pool, { name: 'Ravi' }));
+  const path = '/employee/sent-requests';
+  const sendPeer = async () => (await sender.post(path, bill({ catererId })).expect(200)).body.id;
+  const first = await sendPeer();
+  await sender.post(path + '/' + first + '/withdraw').expect(204);
+  expect((await mine()).status).toBe('withdrawn');
+  expect(await wallet()).toEqual(untouched);
+  const second = await sendPeer();
+  await accept(second).expect(200);
+  expect((await sender.get(path)).body[0].status).toBe('accepted');
+  expect(await wallet()).toEqual({ food: 95000, tea: 59000, outstanding: 0 });
 });

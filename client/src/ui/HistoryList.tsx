@@ -7,6 +7,7 @@ import { Badge, Card, Empty, Loaded } from './display.tsx';
 import { showDateTime, showDayHeading, showTime } from './format.ts';
 
 export const TYPES: Record<TxnType, { label: string; icon: LucideIcon }> = {
+  adjustment: { label: 'Coupon Adjustment', icon: ArrowDownLeft },
   allowance: { label: 'Monthly Credit', icon: ArrowDownLeft },
   lapse: { label: 'Unused Money Lapsed', icon: CalendarX2 },
   order: { label: 'Cabin Order', icon: Truck },

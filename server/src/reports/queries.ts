@@ -18,7 +18,7 @@ export const transactionsQuery = periodQuery.safeExtend({
   employeeId: optionalId,
   department: optionalText,
   category: z.enum(['food', 'tea']).optional(),
-  type: z.enum(['allowance', 'lapse', 'order', 'counter', 'request', 'auto_debit', 'refund', 'collection']).optional(),
+  type: z.enum(['adjustment', 'allowance', 'lapse', 'order', 'counter', 'request', 'auto_debit', 'refund', 'collection']).optional(),
   page: z.coerce.number().int().min(1).default(1),
 });
 export type Period = z.output<typeof periodQuery>;
@@ -113,7 +113,7 @@ export async function usageReport(db: Db, { from, to, catererId }: Period): Prom
     `SELECT ${PERSON} AS employee, e.employee_code AS "employeeCode", e.is_sodexo AS "isSodexo", s.*
        FROM (
          SELECT l.employee_id,
-                coalesce(sum(l.amount_paise) FILTER (WHERE t.type = 'allowance'), 0) AS "creditedPaise",
+                coalesce(sum(l.amount_paise) FILTER (WHERE t.type IN ('allowance', 'adjustment')), 0) AS "creditedPaise",
                 coalesce(-sum(l.amount_paise) FILTER (WHERE l.account = 'food' AND l.caterer_id IS NOT NULL), 0) AS "foodUsedPaise",
                 coalesce(-sum(l.amount_paise) FILTER (WHERE l.account = 'tea' AND l.caterer_id IS NOT NULL), 0) AS "teaUsedPaise",
                 coalesce(-sum(l.amount_paise) FILTER (WHERE t.type = 'lapse'), 0) AS "lapsedPaise",
@@ -131,7 +131,7 @@ export async function summaryReport(db: Db, { from, to }: Period): Promise<Summa
   const { rows } = await db.query<SummaryRow>(
     `WITH ledger AS (
        SELECT date_trunc('month', l.business_date)::date AS month,
-              coalesce(sum(l.amount_paise) FILTER (WHERE l.account IN ('food', 'tea') AND t.type = 'allowance'), 0) AS credited,
+              coalesce(sum(l.amount_paise) FILTER (WHERE l.account IN ('food', 'tea') AND t.type IN ('allowance', 'adjustment')), 0) AS credited,
               coalesce(-sum(l.amount_paise) FILTER (WHERE l.account IN ('food', 'tea') AND l.caterer_id IS NOT NULL), 0) AS consumed,
               coalesce(-sum(l.amount_paise) FILTER (WHERE l.account IN ('food', 'tea') AND t.type = 'lapse'), 0) AS lapsed,
               coalesce(sum(l.amount_paise) FILTER (WHERE l.account = 'meeting'), 0) AS meetings

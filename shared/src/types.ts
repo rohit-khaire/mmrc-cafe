@@ -4,7 +4,7 @@ import type { Split } from './money.ts';
 export type OrderStatus = 'placed' | 'out_for_delivery' | 'delivered' | 'completed' | 'cancelled';
 export type OrderSource = 'cabin' | 'counter' | 'request';
 export type RequestStatus = 'pending' | 'accepted' | 'declined' | 'auto_debited' | 'withdrawn';
-export type TxnType = 'allowance' | 'lapse' | 'order' | 'counter' | 'request' | 'auto_debit' | 'refund' | 'collection';
+export type TxnType = 'adjustment' | 'allowance' | 'lapse' | 'order' | 'counter' | 'request' | 'auto_debit' | 'refund' | 'collection';
 export type ChangeKind = 'add' | 'edit' | 'remove';
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected';
 
@@ -192,6 +192,7 @@ export interface RequestLine {
 }
 
 export interface RequestView {
+  requestedByName?: string | null;
   id: number;
   status: RequestStatus;
   employee: PersonSummary;

@@ -12,7 +12,7 @@ import { likePattern } from '../people/common.ts';
 import { addUp, createPaidOrder, priceLines, readReceipt, type PricedLine } from './payments.ts';
 
 const REQUESTS = `
-  SELECT r.id, r.status, r.peon_name AS "peonName", r.modify_reason AS "modifyReason", r.decline_reason AS "declineReason",
+  SELECT r.id, r.status, (SELECT name FROM employees WHERE user_id = r.requested_by) AS "requestedByName", r.peon_name AS "peonName", r.modify_reason AS "modifyReason", r.decline_reason AS "declineReason",
          r.due_at AS "dueAt", r.created_at AS "createdAt", r.resolved_at AS "resolvedAt",
          json_build_object('id', e.user_id, 'name', e.name, 'designation', e.designation, 'department', e.department, 'isMeeting', e.is_meeting) AS employee,
          c.business_name AS "catererName", i.*
@@ -29,7 +29,7 @@ const REQUESTS = `
     ) i`;
 
 /** Every request that is still waiting, however many there are, then the latest settled ones. */
-const listRequests = async (db: Db, owner: 'employee_id' | 'caterer_id', userId: number) =>
+const listRequests = async (db: Db, owner: 'employee_id' | 'caterer_id' | 'requested_by', userId: number) =>
   (await db.query<RequestView>(
     `${REQUESTS} WHERE r.${owner} = $1 AND (r.status = 'pending' OR r.id IN (
         SELECT id FROM payment_requests WHERE ${owner} = $1 AND status <> 'pending' ORDER BY id DESC LIMIT 50))
@@ -48,6 +48,7 @@ async function sameBill(tx: Tx, id: number, body: z.output<typeof requestCreateB
 }
 
 interface OpenRequest {
+  requested_by: number | null;
   id: number;
   caterer_id: number;
   employee_id: number;
@@ -58,9 +59,9 @@ interface OpenRequest {
 }
 
 /** Locks a request that can still be answered. Whoever gets here first decides it. */
-async function lockOpen(tx: Tx, id: number, owner: 'employee_id' | 'caterer_id', userId: number, now: Date): Promise<OpenRequest> {
+async function lockOpen(tx: Tx, id: number, owner: 'employee_id' | 'caterer_id' | 'requested_by', userId: number, now: Date): Promise<OpenRequest> {
   const { rows } = await tx.query<OpenRequest>(
-    `SELECT id, caterer_id, employee_id, status, due_at, created_at FROM payment_requests WHERE id = $1 AND ${owner} = $2 FOR UPDATE`, [id, userId]);
+    `SELECT id, requested_by, caterer_id, employee_id, status, due_at, created_at FROM payment_requests WHERE id = $1 AND ${owner} = $2 FOR UPDATE`, [id, userId]);
   const request = rows[0];
   if (!request) throw notFound('Request');
   if (request.status !== 'pending') throw conflict('ALREADY_ANSWERED', 'This request has already been settled.');
@@ -78,7 +79,8 @@ async function currentLines(tx: Tx, requestId: number): Promise<PricedLine[]> {
 const close = (tx: Tx, id: number, status: RequestStatus, now: Date, orderId: number | null = null, declineReason: string | null = null) =>
   tx.query(`UPDATE payment_requests SET status = $2, resolved_at = $3, order_id = $4, decline_reason = $5 WHERE id = $1`, [id, status, now, orderId, declineReason]);
 
-function announce(deps: Deps, request: Pick<OpenRequest, 'caterer_id' | 'employee_id'>, paid: boolean): void {
+function announce(deps: Deps, request: Pick<OpenRequest, 'requested_by' | 'caterer_id' | 'employee_id'>, paid: boolean): void {
+  if (request.requested_by) deps.events.publish({ userIds: [request.requested_by] }, ['requests']);
   deps.events.publish({ userIds: [request.employee_id] }, paid ? ['requests', 'wallet'] : ['requests']);
   deps.events.publish({ userIds: [request.caterer_id] }, paid ? ['requests', 'outstanding'] : ['requests']);
 }
@@ -93,7 +95,7 @@ async function settleOne(deps: Deps, id: number, employeeId: number): Promise<vo
   const settled = await withTx(deps.pool, async (tx) => {
     const account = await lockAccount(tx, employeeId, now);
     const { rows } = await tx.query<OpenRequest>(
-      `SELECT id, caterer_id, employee_id, peon_name, status, due_at, created_at FROM payment_requests WHERE id = $1 FOR UPDATE`, [id]);
+      `SELECT id, requested_by, caterer_id, employee_id, peon_name, status, due_at, created_at FROM payment_requests WHERE id = $1 FOR UPDATE`, [id]);
     const request = rows[0]!;
     if (request.status !== 'pending') return null; // answered while we waited for the lock
     const lines = await currentLines(tx, id);
@@ -103,10 +105,10 @@ async function settleOne(deps: Deps, id: number, employeeId: number): Promise<vo
     });
     await close(tx, id, 'auto_debited', now, orderId);
 
-    const person = await tx.query<{ name: string; email: string | null; caterer: string }>(
-      `SELECT e.name, e.email, (SELECT business_name FROM caterers WHERE user_id = $2) AS caterer FROM employees e WHERE e.user_id = $1`,
-      [employeeId, request.caterer_id]);
-    const { name, email, caterer } = person.rows[0]!;
+    const person = await tx.query<{ name: string; email: string | null; sender: string | null; caterer: string }>(
+      `SELECT e.name, e.email, (SELECT name FROM employees WHERE user_id = $3) AS sender, (SELECT business_name FROM caterers WHERE user_id = $2) AS caterer FROM employees e WHERE e.user_id = $1`,
+      [employeeId, request.caterer_id, request.requested_by]);
+    const { name, email, caterer, sender } = person.rows[0]!;
     if (email) {
       const total = formatINR(lines.reduce((sum, line) => sum + line.unitPricePaise * line.quantity, 0));
       const day = dayText.format(request.created_at);
@@ -114,7 +116,7 @@ async function settleOne(deps: Deps, id: number, employeeId: number): Promise<vo
       const body = [
         `Dear ${name},`,
         '',
-        `${caterer} sent you a request on ${day} at ${timeText.format(request.created_at)}${collectedBy}. It was not answered by 7:00 PM, so it has been auto-accepted.`,
+        `${sender ? sender + ' via ' + caterer : caterer} sent you a request on ${day} at ${timeText.format(request.created_at)}${collectedBy}. It was not answered by 7:00 PM, so it has been auto-accepted.`,
         '',
         ...lines.map((line) => `  ${line.name} × ${line.quantity}: ${formatINR(line.unitPricePaise * line.quantity)}`),
         `  Total: ${total}`,
@@ -165,66 +167,86 @@ function answer(action: string, run: (ctx: Ctx, tx: Tx, request: OpenRequest) =>
   };
 }
 
-export const paymentRequestRoutes: Route[] = [
-  {
-    method: 'get', path: '/caterer/employees', access: 'caterer',
-    async run(ctx): Promise<PersonSummary[]> {
-      const { q } = readQuery(ctx, z.object({ q: z.string().trim().max(100).default('') }));
-      const { rows } = await ctx.deps.pool.query<PersonSummary>(
-        `SELECT e.user_id AS id, e.name, e.designation, e.department, e.is_meeting AS "isMeeting" FROM employees e JOIN users u ON u.id = e.user_id AND u.is_active
-          WHERE $1 = '%%' OR concat_ws(' ', e.name, e.designation, e.department) ILIKE $1 ORDER BY lower(e.name), e.user_id LIMIT 50`, [likePattern(q)]);
-      return rows;
+function senderRoutes(peer: boolean): Route[] {
+  const access = peer ? 'employee' : 'caterer';
+  const path = peer ? '/employee/sent-requests' : '/caterer/requests';
+  const owner = peer ? 'requested_by' : 'caterer_id';
+  return [
+    {
+      method: 'get', path: peer ? '/employee/colleagues' : '/caterer/employees', access,
+      async run(ctx): Promise<PersonSummary[]> {
+        const { q } = readQuery(ctx, z.object({ q: z.string().trim().max(100).default('') }));
+        const { rows } = await ctx.deps.pool.query<PersonSummary>(
+          `SELECT e.user_id AS id, e.name, e.designation, e.department, e.is_meeting AS "isMeeting" FROM employees e JOIN users u ON u.id = e.user_id AND u.is_active
+            WHERE ($2::bigint IS NULL OR (u.role = 'employee' AND NOT e.is_meeting AND e.user_id <> $2))
+              AND ($1 = '%%' OR concat_ws(' ', e.name, e.designation, e.department) ILIKE $1) ORDER BY lower(e.name), e.user_id LIMIT 50`, [likePattern(q), peer ? ctx.user.id : null]);
+        return rows;
+      },
     },
-  },
-  {
-    method: 'get', path: '/caterer/requests', access: 'caterer',
-    run: ({ deps, user }) => listRequests(deps.pool, 'caterer_id', user.id),
-  },
-  {
-    method: 'post', path: '/caterer/requests', access: 'caterer',
-    async run(ctx) {
-      const { deps, user, now } = ctx;
-      const body = readBody(ctx, requestCreateBody);
-      const id = await withTx(deps.pool, async (tx) => {
-        const alreadySent = async () => {
-          const { rows } = await tx.query<{ id: number }>(`SELECT id FROM payment_requests WHERE caterer_id = $1 AND client_key = $2`, [user.id, body.clientKey]);
-          if (rows[0] && !(await sameBill(tx, rows[0].id, body))) {
-            throw conflict('KEY_REUSED', 'Your earlier tap did send a request, with the items chosen then. Find it under Sent requests. If it is wrong, withdraw it and start again.');
+    {
+      method: 'get', path, access,
+      run: ({ deps, user }) => listRequests(deps.pool, owner, user.id),
+    },
+    {
+      method: 'post', path, access,
+      async run(ctx) {
+        const { deps, user, now } = ctx;
+        const body = readBody(ctx, requestCreateBody.extend({ catererId: z.number().int().positive().optional() }));
+        const sender = peer ? user.id : null;
+        const catererId = peer ? body.catererId : user.id;
+        if (!catererId) throw notFound('Caterer');
+        if (sender === body.employeeId) throw conflict('SELF_REQUEST', 'Choose another employee.');
+        const id = await withTx(deps.pool, async (tx) => {
+          const alreadySent = async () => {
+            const { rows } = await tx.query<{ id: number }>(`SELECT id FROM payment_requests WHERE caterer_id = $1 AND client_key = $2 AND requested_by IS NOT DISTINCT FROM $3`, [catererId, body.clientKey, sender]);
+            if (rows[0] && !(await sameBill(tx, rows[0].id, body))) {
+              throw conflict('KEY_REUSED', 'Your earlier tap did send a request, with the items chosen then. Find it under Sent requests. If it is wrong, withdraw it and start again.');
+            }
+            return rows[0]?.id;
+          };
+          const sent = await alreadySent();
+          if (sent) return sent;
+          const person = await tx.query(`SELECT 1 FROM users WHERE id = $1 AND role IN ('employee', 'meeting') AND is_active
+            AND (NOT $2::boolean OR (role = 'employee' AND EXISTS (SELECT 1 FROM employees WHERE user_id = $1 AND NOT is_meeting)))`, [body.employeeId, peer]);
+          if (!person.rowCount) throw notFound('Employee');
+          const lines = await priceLines(tx, catererId, body.items, now);
+          const { rows } = await tx.query<{ id: number }>(
+            `INSERT INTO payment_requests (caterer_id, employee_id, peon_name, due_at, client_key, created_at, requested_by) VALUES ($1, $2, $3, $4, $5, $6, $7)
+             ON CONFLICT (caterer_id, client_key) DO NOTHING RETURNING id`, [catererId, body.employeeId, body.peonName, autoDebitDeadline(now), body.clientKey, now, sender]);
+          if (!rows[0]) {
+            const duplicate = await alreadySent();
+            if (duplicate) return duplicate;
+            throw conflict('KEY_REUSED', 'Start a new request.');
           }
-          return rows[0]?.id;
-        };
-        const sent = await alreadySent();
-        if (sent) return sent;
-        const person = await tx.query(`SELECT 1 FROM users WHERE id = $1 AND role IN ('employee', 'meeting') AND is_active`, [body.employeeId]);
-        if (!person.rowCount) throw notFound('Employee');
-        const lines = await priceLines(tx, user.id, body.items, now);
-        const { rows } = await tx.query<{ id: number }>(
-          `INSERT INTO payment_requests (caterer_id, employee_id, peon_name, due_at, client_key, created_at) VALUES ($1, $2, $3, $4, $5, $6)
-           ON CONFLICT (caterer_id, client_key) DO NOTHING RETURNING id`, [user.id, body.employeeId, body.peonName, autoDebitDeadline(now), body.clientKey, now]);
-        if (!rows[0]) return (await alreadySent())!; // a double tap arrived first
-        for (const line of lines) {
-          await tx.query(
-            `INSERT INTO payment_request_items (request_id, item_id, name, category, unit_price_paise, original_quantity, quantity)
-             VALUES ($1, $2, $3, $4, $5, $6, $6)`, [rows[0].id, line.itemId, line.name, line.category, line.unitPricePaise, line.quantity]);
-        }
-        return rows[0].id;
-      });
-      announce(deps, { caterer_id: user.id, employee_id: body.employeeId }, false);
-      return { id };
+          for (const line of lines) {
+            await tx.query(
+              `INSERT INTO payment_request_items (request_id, item_id, name, category, unit_price_paise, original_quantity, quantity)
+               VALUES ($1, $2, $3, $4, $5, $6, $6)`, [rows[0].id, line.itemId, line.name, line.category, line.unitPricePaise, line.quantity]);
+          }
+          return rows[0].id;
+        });
+        announce(deps, { requested_by: sender, caterer_id: catererId, employee_id: body.employeeId }, false);
+        return { id };
+      },
     },
-  },
-  {
-    method: 'post', path: '/caterer/requests/:id/withdraw', access: 'caterer',
-    async run(ctx) {
-      const { deps, user, now } = ctx;
-      const request = await withTx(deps.pool, async (tx) => {
-        const open = await lockOpen(tx, readId(ctx), 'caterer_id', user.id, now);
-        await close(tx, open.id, 'withdrawn', now);
-        return open;
-      });
-      announce(deps, request, false);
+    {
+      method: 'post', path: path + '/:id/withdraw', access,
+      async run(ctx) {
+        const { deps, user, now } = ctx;
+        const request = await withTx(deps.pool, async (tx) => {
+          const open = await lockOpen(tx, readId(ctx), owner, user.id, now);
+          await close(tx, open.id, 'withdrawn', now);
+          return open;
+        });
+        announce(deps, request, false);
+      },
     },
-  },
+  ];
+}
+
+export const paymentRequestRoutes: Route[] = [
+  ...senderRoutes(false),
+  ...senderRoutes(true),
   {
     method: 'get', path: '/employee/requests', access: ['employee', 'meeting'],
     run: ({ deps, user }) => listRequests(deps.pool, 'employee_id', user.id),
