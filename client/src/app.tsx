@@ -5,6 +5,7 @@ import { CartPage } from './employee/Checkout.tsx';
 import { EmployeeHistory } from './employee/History.tsx';
 import { Home } from './employee/Home.tsx';
 import { EmployeeLayout } from './employee/Layout.tsx';
+import { SendRequest } from './caterer/SendRequest.tsx';
 import { Notifications } from './employee/Notifications.tsx';
 import { Orders } from './employee/Orders.tsx';
 import { Pay } from './employee/Pay.tsx';
@@ -27,6 +28,7 @@ export function App() {
         <Route element={<RequireRole role={['employee', 'meeting']}><EmployeeLayout /></RequireRole>}>
           <Route index element={<Home />} />
           <Route path="cart" element={<CartPage />} />
+          <Route path="send-request" element={<RequireRole role="employee"><SendRequest /></RequireRole>} />
           <Route path="orders" element={<Orders />} />
           <Route path="notifications" element={<Notifications />} />
           <Route path="scan" element={<Scan />} />

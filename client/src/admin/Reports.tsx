@@ -108,7 +108,7 @@ export function Reports() {
               <option value="">All Types</option>
               <option value="order">Cabin Order</option><option value="counter">Scan & Pay</option><option value="request">Request Accepted</option>
               <option value="auto_debit">7 PM Auto-Accept</option><option value="refund">Refund</option><option value="collection">Outstanding Collected</option>
-              <option value="allowance">Monthly Credit</option><option value="lapse">Unused Money Lapsed</option>
+              <option value="adjustment">Coupon Adjustment</option><option value="allowance">Monthly Credit</option><option value="lapse">Unused Money Lapsed</option>
             </Select>
             <Select label="Category" value={params.get('category') ?? ''} onChange={(value) => set({ category: value || null })} className="sm:w-44">
               <option value="">Food and Tea</option><option value="food">Food</option><option value="tea">Tea</option>

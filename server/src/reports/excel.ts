@@ -22,7 +22,7 @@ const words = (value: string | null): Cell => (value ? { type: String, value } :
 const sum = <T>(rows: T[], pick: (row: T) => number) => rupees(rows.reduce((n, row) => n + pick(row), 0));
 
 export const TYPE_NAMES: Record<TxnType, string> = {
-  allowance: 'Monthly Credit', lapse: 'Unused Money Lapsed', order: 'Cabin Order', counter: 'Scan & Pay', request: 'Request Accepted',
+  adjustment: 'Coupon Adjustment', allowance: 'Monthly Credit', lapse: 'Unused Money Lapsed', order: 'Cabin Order', counter: 'Scan & Pay', request: 'Request Accepted',
   auto_debit: '7 PM Auto-Accept', refund: 'Refund', collection: 'Outstanding Collected',
 };
 const timeText = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });

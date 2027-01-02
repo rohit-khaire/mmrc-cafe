@@ -70,9 +70,9 @@ export async function queuePendingRequestReminders(deps: Deps): Promise<void> {
     try {
       await withTx(deps.pool, async (tx) => {
         const { rows: requests } = await tx.query<{
-          id: number; due_at: Date; created_at: Date; peon_name: string | null; name: string; email: string; caterer: string;
+          id: number; due_at: Date; created_at: Date; peon_name: string | null; name: string; email: string; sender: string | null; caterer: string;
         }>(
-          `SELECT r.id, r.due_at, r.created_at, r.peon_name, e.name, e.email, c.business_name AS caterer
+          `SELECT r.id, r.due_at, r.created_at, r.peon_name, e.name, e.email, c.business_name AS caterer, (SELECT name FROM employees WHERE user_id = r.requested_by) AS sender
              FROM payment_requests r
              JOIN employees e ON e.user_id = r.employee_id
              JOIN caterers c ON c.user_id = r.caterer_id
@@ -89,7 +89,7 @@ export async function queuePendingRequestReminders(deps: Deps): Promise<void> {
         const body = [
           `Dear ${request.name},`,
           '',
-          `${request.caterer} sent you a food request on ${indiaDate.format(request.created_at)}${collectedBy}.`,
+          `${request.sender ? request.sender + ' via ' + request.caterer : request.caterer} sent you a food request on ${indiaDate.format(request.created_at)}${collectedBy}.`,
           'It is still pending. Please accept, decline, or modify it before 7:00 PM.',
           `If you take no action, the request for ${formatINR(total)} will be auto-accepted at 7:00 PM on ${dueDate}. Payment will be processed automatically.`,
           '',
