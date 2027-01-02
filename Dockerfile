@@ -9,7 +9,7 @@ COPY . .
 RUN npm run build
 
 FROM node:24-alpine
-ENV NODE_ENV=production
+ENV NODE_ENV=production TZ=Asia/Kolkata
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY shared/package.json shared/
@@ -22,5 +22,5 @@ COPY --from=build /app/client/dist client/dist
 USER node
 WORKDIR /app/server
 EXPOSE 4000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD wget -qO- http://127.0.0.1:4000/api/health || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD wget -qO- http://127.0.0.1:4000/api/health || exit 1
 CMD ["node", "--enable-source-maps", "dist/main.js"]

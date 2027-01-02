@@ -2,10 +2,14 @@
 **/dist
 .git
 .env
+.env.*
 .superpowers
 backups
 e2e
 test-results
+playwright-report
 docs
 Workflows
+demo
+*.dump
 *.log
